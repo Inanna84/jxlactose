@@ -12,6 +12,7 @@
 
     <modules>
         <module>jxlactose-lib</module>
+        <module>jxlatte-imageio</module>
         <module>jxlactose-cli</module>
     </modules>
 
