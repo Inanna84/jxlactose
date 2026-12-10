@@ -26,6 +26,7 @@ import com.traneptora.jxlatte.frame.modular.MATree;
 import com.traneptora.jxlatte.frame.modular.ModularChannel;
 import com.traneptora.jxlatte.frame.vardct.HFGlobal;
 import com.traneptora.jxlatte.frame.vardct.HFPass;
+import com.traneptora.jxlatte.frame.vardct.LFCoefficients;
 import com.traneptora.jxlatte.frame.vardct.TransformType;
 import com.traneptora.jxlatte.io.Bitreader;
 import com.traneptora.jxlatte.io.InvalidBitstreamException;
@@ -319,6 +320,9 @@ public class Frame
             }
             this.lfGroups[lfGroupID] = new LFGroup(reader, this, lfGroupID, replaced, lfBuffer);
         }
+
+        if (header.encoding == FrameFlags.VARDCT)
+            LFCoefficients.adaptiveSmooth(this, lfGroups);
 
         /* populate decoded LF Groups */
         for (int lfGroupID = 0; lfGroupID < this.numLFGroups; lfGroupID++) {
