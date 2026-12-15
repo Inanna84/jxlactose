@@ -29,6 +29,18 @@
     </dependencies>
 
     <build>
+        <testResources>
+            <testResource>
+                <directory>src/test/resources</directory>
+            </testResource>
+            <testResource>
+                <directory>${project.basedir}/../samples</directory>
+                <targetPath>samples</targetPath>
+                <includes>
+                    <include>*.jxl</include>
+                </includes>
+            </testResource>
+        </testResources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -36,7 +48,7 @@
                 <configuration>
                     <archive>
                         <manifestEntries>
-                            <Automatic-Module-Name>com.traneptora.jxlatte</Automatic-Module-Name>
+                            <Automatic-Module-Name>com.traneptora.jxlatte.imageio</Automatic-Module-Name>
                         </manifestEntries>
                     </archive>
                 </configuration>

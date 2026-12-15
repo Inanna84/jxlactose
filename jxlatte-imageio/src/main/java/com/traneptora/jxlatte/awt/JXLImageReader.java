@@ -1,13 +1,12 @@
 package com.traneptora.jxlatte.awt;
 
 import java.awt.image.BufferedImage;
-import java.awt.image.DataBufferInt;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.ByteBuffer;
-import java.nio.IntBuffer;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 
 import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
@@ -16,6 +15,11 @@ import javax.imageio.metadata.IIOMetadata;
 import javax.imageio.spi.ImageReaderSpi;
 import javax.imageio.stream.ImageInputStream;
 
+import com.traneptora.jxlatte.JXLDecoder;
+import com.traneptora.jxlatte.JXLImage;
+import com.traneptora.jxlatte.bundle.ImageHeader;
+import com.traneptora.jxlatte.util.Dimension;
+
 // based on https://github.com/Ali-RS/jxlatte/tree/main/src/main/java/com/thebombzen/jxlatte/imageio
 // based on
 // https://git.sleeping.town/exa.mods/Yttr/src/branch/1.20.1/src/lib39/java/com/unascribed/lib39/avant/awt/JXLImageReader.java
@@ -23,7 +27,12 @@ public class JXLImageReader
     extends ImageReader
 {
 
-    private int width, height;
+    private byte[] codestream;
+    private JXLDecoder decoder;
+    private ImageHeader header;
+    private int width = -1;
+    private int height = -1;
+    private boolean decoded;
 
     public JXLImageReader(ImageReaderSpi originatingProvider)
     {
@@ -31,27 +40,60 @@ public class JXLImageReader
     }
 
     @Override
-    public int getNumImages(boolean allowSearch)
+    public void setInput(Object input, boolean seekForwardOnly, boolean ignoreMetadata)
     {
+        this.resetState();
+        super.setInput(input, seekForwardOnly, ignoreMetadata);
+    }
+
+    @Override
+    public void dispose()
+    {
+        this.resetState();
+        super.dispose();
+    }
+
+    /**
+     * Animated JXL is not implemented yet; always reports a single image.
+     */
+    @Override
+    public int getNumImages(boolean allowSearch)
+        throws IOException
+    {
+        this.requireInput();
         return 1;
     }
 
     @Override
     public int getWidth(int imageIndex)
+        throws IOException
     {
+        this.checkImageIndex(imageIndex);
+        this.ensureHeader();
         return this.width;
     }
 
     @Override
     public int getHeight(int imageIndex)
+        throws IOException
     {
+        this.checkImageIndex(imageIndex);
+        this.ensureHeader();
         return this.height;
     }
 
     @Override
     public Iterator<ImageTypeSpecifier> getImageTypes(int imageIndex)
+        throws IOException
     {
-        return null;
+        this.checkImageIndex(imageIndex);
+        this.ensureHeader();
+        List<ImageTypeSpecifier> types = new ArrayList<ImageTypeSpecifier>(2);
+        types.add(ImageTypeSpecifier.createFromBufferedImageType(BufferedImage.TYPE_INT_ARGB));
+        if (!this.header.hasAlpha()) {
+            types.add(ImageTypeSpecifier.createFromBufferedImageType(BufferedImage.TYPE_INT_RGB));
+        }
+        return types.iterator();
     }
 
     @Override
@@ -62,7 +104,9 @@ public class JXLImageReader
 
     @Override
     public IIOMetadata getImageMetadata(int imageIndex)
+        throws IOException
     {
+        this.checkImageIndex(imageIndex);
         return null;
     }
 
@@ -70,38 +114,102 @@ public class JXLImageReader
     public BufferedImage read(int imageIndex, ImageReadParam param)
         throws IOException
     {
-        final ImageInputStream iis = (ImageInputStream)this.input;
-        InputStream is = new InputStream() {
-            @Override
-            public int read()
-                throws IOException
-            {
-                return iis.read();
-            }
+        this.checkImageIndex(imageIndex);
+        this.ensureHeader();
+        if (this.decoded) {
+            this.reopenDecoderAfterHeader();
+        }
+        JXLImage image = this.decoder.decode();
+        this.decoded = true;
+        if (image == null) {
+            throw new IOException("No image data decoded from JXL stream");
+        }
+        this.width = image.getWidth();
+        this.height = image.getHeight();
+        this.processImageStarted(imageIndex);
+        BufferedImage out = DecodeToBufferedImage.toBufferedImage(image);
+        this.processImageComplete();
+        return out;
+    }
 
-            @Override
-            public int read(byte[] b, int off, int len)
-                throws IOException
-            {
-                return iis.read(b, off, len);
-            }
+    private void requireInput()
+    {
+        if (this.input == null) {
+            throw new IllegalStateException("No input source set");
+        }
+    }
 
-        };
+    private void checkImageIndex(int imageIndex)
+    {
+        this.requireInput();
+        if (imageIndex != 0) {
+            throw new IndexOutOfBoundsException("imageIndex out of bounds: " + imageIndex);
+        }
+    }
+
+    private void ensureHeader()
+        throws IOException
+    {
+        this.requireInput();
+        if (this.header != null) {
+            return;
+        }
+        this.bufferInput();
+        this.decoder = new JXLDecoder(new ByteArrayInputStream(this.codestream));
+        this.header = this.decoder.readHeader();
+        Dimension size = this.header.getOrientedSize();
+        this.width = size.width;
+        this.height = size.height;
+        this.decoded = false;
+    }
+
+    private void reopenDecoderAfterHeader()
+        throws IOException
+    {
+        this.closeDecoderQuietly();
+        this.decoder = new JXLDecoder(new ByteArrayInputStream(this.codestream));
+        this.header = this.decoder.readHeader();
+        this.decoded = false;
+    }
+
+    private void bufferInput()
+        throws IOException
+    {
+        if (this.codestream != null) {
+            return;
+        }
+        if (!(this.input instanceof ImageInputStream)) {
+            throw new IllegalStateException("Input is not an ImageInputStream");
+        }
+        ImageInputStream iis = (ImageInputStream)this.input;
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         byte[] chunk = new byte[8192];
         int n;
-        while ((n = is.read(chunk)) != -1) {
+        while ((n = iis.read(chunk)) != -1) {
             baos.write(chunk, 0, n);
         }
-        ByteBuffer data = ByteBuffer.wrap(baos.toByteArray());
-        IntBuffer width = IntBuffer.allocate(1);
-        IntBuffer height = IntBuffer.allocate(1);
-        ByteBuffer out = DecodeToBufferedImage.decode(true, data, width, height, null);
-        this.width = width.get(0);
-        this.height = height.get(0);
-        BufferedImage img = new BufferedImage(this.width, this.height, BufferedImage.TYPE_INT_ARGB);
-        out.asIntBuffer().get(((DataBufferInt)img.getRaster().getDataBuffer()).getData());
-        return img;
+        this.codestream = baos.toByteArray();
     }
 
+    private void resetState()
+    {
+        this.closeDecoderQuietly();
+        this.codestream = null;
+        this.header = null;
+        this.width = -1;
+        this.height = -1;
+        this.decoded = false;
+    }
+
+    private void closeDecoderQuietly()
+    {
+        if (this.decoder != null) {
+            try {
+                this.decoder.close();
+            } catch (IOException ignored) {
+                // best-effort dispose
+            }
+            this.decoder = null;
+        }
+    }
 }

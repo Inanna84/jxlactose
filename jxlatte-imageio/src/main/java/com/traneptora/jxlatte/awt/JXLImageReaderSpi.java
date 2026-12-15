@@ -12,31 +12,31 @@ import javax.imageio.stream.ImageInputStream;
 public class JXLImageReaderSpi
     extends ImageReaderSpi
 {
-    private static final String vendorName = "Lib39 Avant";
-    private static final String version = "1.0";
-    private static final String[] names = {"jxl", "JXL"};
-    private static final String[] suffixes = {"jxl"};
-    private static final String[] MIMETypes = {"image/jxl"};
-    private static final String readerClassName = JXLImageReaderSpi.class.getName();
-    private static final String[] writerSpiNames = {};
+    private static final String VENDOR_NAME = "com.traneptora";
+    private static final String VERSION = "0.1.0-SNAPSHOT";
+    private static final String[] NAMES = {"jxl", "JXL"};
+    private static final String[] SUFFIXES = {"jxl"};
+    private static final String[] MIME_TYPES = {"image/jxl"};
+    private static final String READER_CLASS_NAME = JXLImageReader.class.getName();
+    private static final String[] WRITER_SPI_NAMES = {};
     private static final byte[] LONG_HEADER = new byte[] {0x00, 0x00, 0x00, 0x0C, 0x4A, 0x58, 0x4C, 0x20};
 
     public JXLImageReaderSpi()
     {
-        super(vendorName,
-            version,
-            names,
-            suffixes,
-            MIMETypes,
-            readerClassName,
+        super(VENDOR_NAME,
+            VERSION,
+            NAMES,
+            SUFFIXES,
+            MIME_TYPES,
+            READER_CLASS_NAME,
             new Class<?>[] {ImageInputStream.class},
-            writerSpiNames,
+            WRITER_SPI_NAMES,
             false,
             null, null,
             null, null,
-            true,
-            "javax_imageio_jxl_1.0",
-            "com.sun.imageio.plugins.png.PNGMetadataFormat",
+            false,
+            null,
+            null,
             null, null);
     }
 
@@ -44,18 +44,18 @@ public class JXLImageReaderSpi
     public boolean canDecodeInput(Object source)
         throws IOException
     {
-        byte[] header = null;
-        if (source instanceof ImageInputStream) {
-            ImageInputStream is = (ImageInputStream)source;
-            is.mark();
-            header = new byte[8];
+        if (!(source instanceof ImageInputStream)) {
+            return false;
+        }
+        ImageInputStream is = (ImageInputStream)source;
+        is.mark();
+        try {
+            byte[] header = new byte[8];
             is.readFully(header);
+            return (header[0] == (byte)0xFF && header[1] == (byte)0x0A) || Arrays.equals(header, LONG_HEADER);
+        } finally {
             is.reset();
         }
-        if (header != null) {
-            return (header[0] == (byte)0xFF && header[1] == (byte)0x0A) || Arrays.equals(header, LONG_HEADER);
-        }
-        return false;
     }
 
     @Override
