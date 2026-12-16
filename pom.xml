@@ -5,14 +5,14 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.traneptora</groupId>
-    <artifactId>jxlatte</artifactId>
+    <artifactId>jxlactose</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
-    <name>jxlatte</name>
+    <name>jxlactose</name>
 
     <modules>
-        <module>jxlatte-lib</module>
-        <module>jxlatte-cli</module>
+        <module>jxlactose-lib</module>
+        <module>jxlactose-cli</module>
     </modules>
 
     <licenses>
@@ -30,7 +30,7 @@
         <java.version>1.8</java.version>
         <junit.version>5.10.5</junit.version>
         <surefire.version>3.5.4</surefire.version>
-        <jxlatte.regenGoldens>false</jxlatte.regenGoldens>
+        <jxlactose.regenGoldens>false</jxlactose.regenGoldens>
         <jacoco.version>0.8.16</jacoco.version>
         <argLine />
         <!-- Rellenada por jacoco prepare-agent-integration; vacía si JaCoCo no está activo -->
@@ -100,7 +100,7 @@
                     <version>${surefire.version}</version>
                     <configuration>
                         <systemPropertyVariables>
-                            <jxlatte.regenGoldens>${jxlatte.regenGoldens}</jxlatte.regenGoldens>
+                            <jxlactose.regenGoldens>${jxlactose.regenGoldens}</jxlactose.regenGoldens>
                         </systemPropertyVariables>
                         <includes>
                             <include>**/*IT</include>

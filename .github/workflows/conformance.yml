@@ -19,7 +19,7 @@ jobs:
     name: main_level5 (lax)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout jxlatte-maven
+      - name: Checkout jxlactose-maven
         uses: actions/checkout@v5
 
       - name: Set up Java 21
@@ -35,7 +35,7 @@ jobs:
           maven-version: "3.9.16"
 
       - name: Package shaded CLI
-        run: mvn -B -ntp -pl jxlatte-cli -am package -DskipTests
+        run: mvn -B -ntp -pl jxlactose-cli -am package -DskipTests
 
       - name: Install conformance tools
         run: |
@@ -70,7 +70,7 @@ jobs:
         run: |
           set -euo pipefail
           JAR=""
-          for candidate in jxlatte-cli/target/jxlatte-cli-*-SNAPSHOT.jar; do
+          for candidate in jxlactose-cli/target/jxlactose-cli-*-SNAPSHOT.jar; do
             case "$candidate" in
               *sources*|*javadoc*|*original*) continue ;;
             esac

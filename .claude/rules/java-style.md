@@ -5,7 +5,7 @@ paths:
 
 # Java style
 
-Follow standard Java style conventions and this repo’s formatter profile (`eclipse_formatter.xml`, `mvn formatter:format`). Use 4-space indent, Java 8 APIs only, packages under `com.traneptora.jxlatte`.
+Follow standard Java style conventions and this repo’s formatter profile (`eclipse_formatter.xml`, `mvn formatter:format`). Use 4-space indent, Java 8 APIs only, packages under `com.traneptora.jxlactose`.
 
 ## Qualify instance members
 

@@ -1,10 +1,10 @@
-# jxlatte
+# jxlactose
 Work-in-progress pure java JPEG XL decoder
 
 Maven multimodule layout:
 
-- **`jxlatte-lib`** — decoder library (`JXLDecoder`, `JXLImage`, …)
-- **`jxlatte-cli`** — CLI (`JXLatte`) plus PNG/PFM/NPY writers and ICC resources
+- **`jxlactose-lib`** — decoder library (`JXLDecoder`, `JXLImage`, …)
+- **`jxlactose-cli`** — CLI (`JXLactose`) plus PNG/PFM/NPY writers and ICC resources
 
 ## Compiling
 
@@ -20,29 +20,29 @@ Maven
 ```xml
 <dependency>
   <groupId>com.traneptora</groupId>
-  <artifactId>jxlatte-lib</artifactId>
+  <artifactId>jxlactose-lib</artifactId>
   <version>0.1.0-SNAPSHOT</version>
 </dependency>
 ```
 Gradle
 ```groovy
-implementation 'com.traneptora:jxlatte-lib:0.1.0-SNAPSHOT'
+implementation 'com.traneptora:jxlactose-lib:0.1.0-SNAPSHOT'
 ```
 Gradle(Kotlin)
 ```kotlin
-implementation("com.traneptora:jxlatte-lib:0.1.0-SNAPSHOT")
+implementation("com.traneptora:jxlactose-lib:0.1.0-SNAPSHOT")
 ```
 
-For PNG/PFM/NPY writers (`PNGWriter`, `PFMWriter`, `NpyWriter`), depend on `jxlatte-cli` as well (or instead, if you only need the CLI JAR).
+For PNG/PFM/NPY writers (`PNGWriter`, `PFMWriter`, `NpyWriter`), depend on `jxlactose-cli` as well (or instead, if you only need the CLI JAR).
 
-Decoder options (`JXLOptions` in `jxlatte-lib`) are separate from CLI I/O options (`CliOptions` in `jxlatte-cli`).
+Decoder options (`JXLOptions` in `jxlactose-lib`) are separate from CLI I/O options (`CliOptions` in `jxlactose-cli`).
 
 ## Running
-JXLatte can be executed just like any normal jar file:
+JXLactose can be executed just like any normal jar file:
 
 ```sh
-java -jar jxlatte-cli/target/jxlatte-cli-0.1.0-SNAPSHOT.jar samples/art.jxl output.png
-java -jar jxlatte-cli/target/jxlatte-cli-0.1.0-SNAPSHOT.jar samples/art.jxl output.npy \
+java -jar jxlactose-cli/target/jxlactose-cli-0.1.0-SNAPSHOT.jar samples/art.jxl output.png
+java -jar jxlactose-cli/target/jxlactose-cli-0.1.0-SNAPSHOT.jar samples/art.jxl output.npy \
   --icc_out decoded.icc --metadata_out meta.json --norender_spotcolors
 ```
 
@@ -122,8 +122,8 @@ Format before committing; `mvn verify` on JDK 21+ will reject unformatted code.
 ```sh
 mvn test                              # unit only
 mvn verify                            # unit + integration
-mvn -pl jxlatte-lib verify
-mvn -pl jxlatte-cli verify
+mvn -pl jxlactose-lib verify
+mvn -pl jxlactose-cli verify
 ```
 
 ### Adding a sample
@@ -131,12 +131,12 @@ mvn -pl jxlatte-cli verify
 Sample trees and parameterized lists are **manual** (not copied by the build):
 
 1. Add the `.jxl` under root `samples/`
-2. Mirror it into the relevant `src/test/resources/samples/` (`jxlatte-lib` and/or `jxlatte-cli`)
+2. Mirror it into the relevant `src/test/resources/samples/` (`jxlactose-lib` and/or `jxlactose-cli`)
 3. Update the `Stream` / parameterized list in the IT class(es)
 4. For PNG golden coverage, regenerate goldens after intentional encode/output changes:
 
 ```sh
-mvn -pl jxlatte-cli verify -Djxlatte.regenGoldens=true
+mvn -pl jxlactose-cli verify -Djxlactose.regenGoldens=true
 ```
 
 ### Commit messages (AI assistance)
@@ -162,8 +162,8 @@ Humans remain responsible for the contribution; agents must not add `Signed-off-
 ### Before opening a PR
 
 - Run `mvn verify` locally
-- Match existing style (packages under `com.traneptora.jxlatte`, Java 8 APIs only)
+- Match existing style (packages under `com.traneptora.jxlactose`, Java 8 APIs only)
 - Include or update tests when behavior changes
-- Do not bump version / `JXLatte.JXLATTE_VERSION` unless the change is a release
+- Do not bump version / `JXLactose.JXLACTOSE_VERSION` unless the change is a release
 - If AI-assisted, include the `Assisted-by` trailer on each relevant commit
 - Have a human review the diff before opening the PR (no unreviewed agent-only submissions)

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Pure-Java JPEG XL decoder (WIP). Parent `com.traneptora:jxlatte:0.1.0-SNAPSHOT` (pom). Modules: `jxlatte-lib` (decoder), `jxlatte-cli` (CLI + PNG/PFM/NPY). Zero runtime deps. MIT.
+Pure-Java JPEG XL decoder (WIP). Parent `com.traneptora:jxlactose:0.1.0-SNAPSHOT` (pom). Modules: `jxlactose-lib` (decoder), `jxlactose-cli` (CLI + PNG/PFM/NPY). Zero runtime deps. MIT.
 
 ## Toolchain
 
@@ -16,32 +16,32 @@ mvn clean package   # Multi-Release lib (if JDK≥21) + shaded CLI uber-JAR
 mvn clean install   # also install modules locally
 mvn test            # unit tests (Surefire *Test) both modules
 mvn verify          # unit + integration tests (Failsafe *IT)
-mvn -pl jxlatte-lib test
-mvn -pl jxlatte-lib verify
-mvn -pl jxlatte-cli test
-mvn -pl jxlatte-cli verify
+mvn -pl jxlactose-lib test
+mvn -pl jxlactose-lib verify
+mvn -pl jxlactose-cli test
+mvn -pl jxlactose-cli verify
 ```
 
 Jitpack: `mvn clean install -DskipTests` (openjdk21 so Multi-Release `module-info` is built).
 
 ### Artifacts
 
-- `jxlatte-lib`: Java 8 bytecode + (when built on JDK ≥ 21) Multi-Release `META-INF/versions/21/module-info.class`, `Automatic-Module-Name: com.traneptora.jxlatte`.
-- `jxlatte-cli` shaded uber-JAR: same Multi-Release `module-info` from the lib (kept when shading), `Multi-Release: true`, `Main-Class: com.traneptora.jxlatte.JXLatte`.
-- Root `LICENSE` is packaged as `META-INF/LICENSE` in the binary and sources JARs (resource in the parent `pom.xml`, repeated in `jxlatte-cli/pom.xml`, which overrides `<resources>`); shading keeps only the CLI's copy.
+- `jxlactose-lib`: Java 8 bytecode + (when built on JDK ≥ 21) Multi-Release `META-INF/versions/21/module-info.class`, `Automatic-Module-Name: com.traneptora.jxlactose`.
+- `jxlactose-cli` shaded uber-JAR: same Multi-Release `module-info` from the lib (kept when shading), `Multi-Release: true`, `Main-Class: com.traneptora.jxlactose.JXLactose`.
+- Root `LICENSE` is packaged as `META-INF/LICENSE` in the binary and sources JARs (resource in the parent `pom.xml`, repeated in `jxlactose-cli/pom.xml`, which overrides `<resources>`); shading keeps only the CLI's copy.
 
 ## Layout / entrypoints
 
-- `jxlatte-lib/.../com/traneptora/jxlatte/` — `JXLDecoder` → `JXLImage`; packages `bundle`, `color`, `entropy`, `frame`, bitstream `io`, `util`
+- `jxlactose-lib/.../com/traneptora/jxlactose/` — `JXLDecoder` → `JXLImage`; packages `bundle`, `color`, `entropy`, `frame`, bitstream `io`, `util`
 - Options split: `JXLOptions` (lib, decoder: verbosity / parseOnly / renderVarblocks / norenderSpotColors) vs `CliOptions` (cli, paths + PNG/PFM/NPY + conformance side outputs)
-- `jxlatte-cli/` — `JXLatte` (main), `io.PNGWriter`, `io.PFMWriter`, `io.NpyWriter`
-- ICC (CLI classpath root): `jxlatte-cli/src/main/resources/{bt2020-d65-pq,bt709-d65-srgb}.icc.zz` via `PNGWriter.class.getResourceAsStream("/….icc.zz")`
-- CLI uber-jar via `maven-shade-plugin` (embeds Multi-Release `jxlatte-lib`)
+- `jxlactose-cli/` — `JXLactose` (main), `io.PNGWriter`, `io.PFMWriter`, `io.NpyWriter`
+- ICC (CLI classpath root): `jxlactose-cli/src/main/resources/{bt2020-d65-pq,bt709-d65-srgb}.icc.zz` via `PNGWriter.class.getResourceAsStream("/….icc.zz")`
+- CLI uber-jar via `maven-shade-plugin` (embeds Multi-Release `jxlactose-lib`)
 - NPY / conformance: `--format=npy` or `.npy` output; djxl-like `--icc_out` / `--metadata_out` / `--orig_icc_out` / `--preview_out` / `--norender_spotcolors` (supports `--key value`). Local run against [libjxl/conformance](https://github.com/libjxl/conformance) after `download_and_symlink.sh`:
 
 ```sh
 python3 conformance/scripts/conformance.py \
-  --decoder "java -jar jxlatte-cli/target/jxlatte-cli-0.1.0-SNAPSHOT.jar" \
+  --decoder "java -jar jxlactose-cli/target/jxlactose-cli-0.1.0-SNAPSHOT.jar" \
   --corpus conformance/testcases/main_level5.txt --lax --results dump.json
 python3 scripts/gate_conformance_allowlist.py dump.json conformance-allowlist.txt
 ```
@@ -54,15 +54,15 @@ Convention: Surefire runs `*Test` (unit); Failsafe runs `*IT` (integration) on `
 
 **Integration (`*IT`)** — read/generate image files or goldens:
 
-- **jxlatte-lib** `JXLDecoderSamplesIT` — decode all classpath `/samples/*.jxl` (dims/channels).
-- **jxlatte-lib** `JXLImageApiIT` — API smoke on decoded samples (`art.jxl`, HDR).
-- **jxlatte-cli** `PNGWriterGoldenIT` — decode subset → PNG (HDR → 16-bit, like `--png-hdr=auto`) → byte-compare `jxlatte-cli/src/test/resources/golden/*.png`.
-- Samples: single copy in root `samples/`. Both modules add it as a test resource directory (`<testResources>` in their `pom.xml`), so the build copies it to `target/test-classes/samples/`; jxlatte-cli excludes `ants*.jxl`. Don't add copies under `src/test/resources/`.
+- **jxlactose-lib** `JXLDecoderSamplesIT` — decode all classpath `/samples/*.jxl` (dims/channels).
+- **jxlactose-lib** `JXLImageApiIT` — API smoke on decoded samples (`art.jxl`, HDR).
+- **jxlactose-cli** `PNGWriterGoldenIT` — decode subset → PNG (HDR → 16-bit, like `--png-hdr=auto`) → byte-compare `jxlactose-cli/src/test/resources/golden/*.png`.
+- Samples: single copy in root `samples/`. Both modules add it as a test resource directory (`<testResources>` in their `pom.xml`), so the build copies it to `target/test-classes/samples/`; jxlactose-cli excludes `ants*.jxl`. Don't add copies under `src/test/resources/`.
 - Parameterized lists are **manual**. Adding a sample: put it in root `samples/`, add it to the `Stream` in the IT class(es), and for third-party files add attribution to `samples/README.md`; for golden coverage also regen PNGs.
 - Regen goldens after intentional `PNGWriter` / encode-knob changes:
 
 ```sh
-mvn -pl jxlatte-cli verify -Djxlatte.regenGoldens=true
+mvn -pl jxlactose-cli verify -Djxlactose.regenGoldens=true
 ```
 
 ## Verify
@@ -70,14 +70,14 @@ mvn -pl jxlatte-cli verify -Djxlatte.regenGoldens=true
 ```sh
 mvn verify
 # optional CLI smoke:
-java -jar jxlatte-cli/target/jxlatte-cli-0.1.0-SNAPSHOT.jar samples/art.jxl /tmp/out.png
+java -jar jxlactose-cli/target/jxlactose-cli-0.1.0-SNAPSHOT.jar samples/art.jxl /tmp/out.png
 ```
 
 `samples/*.jxl` covers modular/VarDCT/HDR/tiled/etc. Root `/*.png` and `/*.jxl` are gitignored (local outputs).
 
 ## Versioning
 
-Bump together when releasing: root `pom.xml` / module versions, and `JXLatte.JXLATTE_VERSION`.
+Bump together when releasing: root `pom.xml` / module versions, and `JXLactose.JXLACTOSE_VERSION`.
 
 ## Commits (AI agents)
 

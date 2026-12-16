@@ -1,0 +1,178 @@
+package com.traneptora.jxlactose.color;
+
+import com.traneptora.jxlactose.util.functional.FloatUnaryOperator;
+
+public interface TransferFunction
+{
+
+    public static TransferFunction TF_LINEAR = new TransferFunction() {
+        @Override
+        public double toLinear(double input)
+        {
+            return input;
+        }
+
+        @Override
+        public double fromLinear(double input)
+        {
+            return input;
+        }
+
+        @Override
+        public float toLinearF(float input)
+        {
+            return input;
+        }
+
+        @Override
+        public float fromLinearF(float input)
+        {
+            return input;
+        }
+    };
+
+    public static TransferFunction TF_SRGB = new TransferFunction() {
+        @Override
+        public double fromLinear(double f)
+        {
+            if (f < 0.00313066844250063D) {
+                return f * 12.92D;
+            } else {
+                return 1.055D * Math.pow(f, 0.4166666666666667D) - 0.055D;
+            }
+        }
+
+        @Override
+        public float fromLinearF(float f)
+        {
+            if (f < 0.00313066844250063f) {
+                return f * 12.92f;
+            } else {
+                return 1.055f * (float)Math.pow(f, 0.4166666666666667D) + -0.055f;
+            }
+        }
+
+        @Override
+        public double toLinear(double f)
+        {
+            if (f < 0.0404482362771082D) {
+                return f * 0.07739938080495357D;
+            } else {
+                return Math.pow((f + 0.055D) * 0.9478672985781991D, 2.4D);
+            }
+        }
+
+        @Override
+        public float toLinearF(float f)
+        {
+            if (f < 0.0404482362771082f) {
+                return f * 0.07739938080495357f;
+            } else {
+                return (float)Math.pow(f * 0.9478672985781991f + 0.052132701f, 2.4D);
+            }
+        }
+    };
+
+    public static TransferFunction TF_BT709 = new TransferFunction() {
+        @Override
+        public double fromLinear(double f)
+        {
+            if (f < 0.018D) {
+                return 4.5D * f;
+            } else {
+                return 1.099D * Math.pow(f, 0.45D) - 0.099D;
+            }
+        }
+
+        @Override
+        public double toLinear(double f)
+        {
+            if (f < 0.081D) {
+                return f * 0.22222222222222222222D;
+            } else {
+                return Math.pow((f + 0.099D) / 1.099D, 1D / 0.45D);
+            }
+        }
+    };
+
+    /*
+     * SMPTE ST 2084. Out-of-range (negative) inputs are mirrored, f(-x) = -f(x),
+     * like libjxl, so that they survive round trips and gamut conversion.
+     */
+    public static TransferFunction TF_PQ = new TransferFunction() {
+        @Override
+        public double fromLinear(double f)
+        {
+            if (f == 0D) {
+                return 0D;
+            }
+            double d = Math.pow(Math.abs(f), 0.1593017578125D);
+            double e = Math.pow((0.8359375D + 18.8515625D * d) / (1D + 18.6875D * d), 78.84375D);
+            return Math.copySign(e, f);
+        }
+
+        @Override
+        public double toLinear(double f)
+        {
+            if (f == 0D) {
+                return 0D;
+            }
+            double d = Math.pow(Math.abs(f), 0.012683313515655965121D);
+            double y = Math.pow(Math.max(d - 0.8359375D, 0D) / (18.8515625D - 18.6875D * d),
+                6.2773946360153256705D);
+            return Math.copySign(y, f);
+        }
+    };
+
+    public static TransferFunction TF_DCI = new GammaTransferFunction(3846154);
+
+    /*
+     * Hybrid Log-Gamma OETF and inverse OETF, as defined in Rec. ITU-R BT.2100 table 5 (scene light, without the OOTF),
+     * mirrored for negative values
+     */
+    public static TransferFunction TF_HLG = new TransferFunction() {
+        private final double A = 0.17883277D;
+        private final double B = 1D - 4D * this.A;
+        private final double C = 0.5D - this.A * Math.log(4D * this.A);
+
+        @Override
+        public double fromLinear(double f)
+        {
+            double e = Math.abs(f);
+            double v = e <= 1D / 12D ? Math.sqrt(3D * e) : this.A * Math.log(12D * e - this.B) + this.C;
+            return Math.copySign(v, f);
+        }
+
+        @Override
+        public double toLinear(double f)
+        {
+            double e = Math.abs(f);
+            double v = e <= 0.5D ? e * e / 3D : (Math.exp((e - this.C) / this.A) + this.B) / 12D;
+            return Math.copySign(v, f);
+        }
+    };
+
+    public double toLinear(double input);
+
+    public double fromLinear(double linear);
+
+    public default float toLinearF(float input)
+    {
+        return (float)this.toLinear(input);
+    }
+
+    public default float fromLinearF(float input)
+    {
+        return (float)this.fromLinear(input);
+    }
+
+    public default FloatUnaryOperator toLinearFloatOp()
+    {
+        return f -> this.toLinearF(f);
+    }
+
+    public default FloatUnaryOperator fromLinearFloatOp()
+    {
+        return f -> this.fromLinearF(f);
+    }
+}
