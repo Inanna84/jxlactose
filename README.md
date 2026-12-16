@@ -19,18 +19,18 @@ The library artifact will be installed to the local repository, and then you can
 Maven
 ```xml
 <dependency>
-  <groupId>com.traneptora</groupId>
+  <groupId>com.inanna</groupId>
   <artifactId>jxlactose-lib</artifactId>
   <version>0.1.0-SNAPSHOT</version>
 </dependency>
 ```
 Gradle
 ```groovy
-implementation 'com.traneptora:jxlactose-lib:0.1.0-SNAPSHOT'
+implementation 'com.inanna:jxlactose-lib:0.1.0-SNAPSHOT'
 ```
 Gradle(Kotlin)
 ```kotlin
-implementation("com.traneptora:jxlactose-lib:0.1.0-SNAPSHOT")
+implementation("com.inanna:jxlactose-lib:0.1.0-SNAPSHOT")
 ```
 
 For PNG/PFM/NPY writers (`PNGWriter`, `PFMWriter`, `NpyWriter`), depend on `jxlactose-cli` as well (or instead, if you only need the CLI JAR).

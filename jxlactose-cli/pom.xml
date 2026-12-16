@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.traneptora</groupId>
+        <groupId>com.inanna</groupId>
         <artifactId>jxlactose</artifactId>
         <version>0.1.0-SNAPSHOT</version>
     </parent>
@@ -17,7 +17,7 @@
 
     <dependencies>
         <dependency>
-            <groupId>com.traneptora</groupId>
+            <groupId>com.inanna</groupId>
             <artifactId>jxlactose-lib</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -109,7 +109,7 @@
                                 </filter>
                                 <filter>
                                     <!-- same file as the CLI's own META-INF/LICENSE -->
-                                    <artifact>com.traneptora:jxlactose-lib</artifact>
+                                    <artifact>com.inanna:jxlactose-lib</artifact>
                                     <excludes>
                                         <exclude>META-INF/LICENSE</exclude>
                                     </excludes>

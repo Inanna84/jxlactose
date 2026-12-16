@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Pure-Java JPEG XL decoder (WIP). Parent `com.traneptora:jxlactose:0.1.0-SNAPSHOT` (pom). Modules: `jxlactose-lib` (decoder), `jxlactose-cli` (CLI + PNG/PFM/NPY). Zero runtime deps. MIT.
+Pure-Java JPEG XL decoder (WIP). Parent `com.inanna:jxlactose:0.1.0-SNAPSHOT` (pom). Modules: `jxlactose-lib` (decoder), `jxlactose-cli` (CLI + PNG/PFM/NPY). Zero runtime deps. MIT.
 
 ## Toolchain
 
