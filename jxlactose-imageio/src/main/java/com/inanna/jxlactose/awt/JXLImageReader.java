@@ -1,4 +1,4 @@
-package com.traneptora.jxlatte.awt;
+package com.inanna.jxlactose.awt;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -15,10 +15,10 @@ import javax.imageio.metadata.IIOMetadata;
 import javax.imageio.spi.ImageReaderSpi;
 import javax.imageio.stream.ImageInputStream;
 
-import com.traneptora.jxlatte.JXLDecoder;
-import com.traneptora.jxlatte.JXLImage;
-import com.traneptora.jxlatte.bundle.ImageHeader;
-import com.traneptora.jxlatte.util.Dimension;
+import com.inanna.jxlactose.JXLDecoder;
+import com.inanna.jxlactose.JXLImage;
+import com.inanna.jxlactose.bundle.ImageHeader;
+import com.inanna.jxlactose.util.Dimension;
 
 // based on https://github.com/Ali-RS/jxlatte/tree/main/src/main/java/com/thebombzen/jxlatte/imageio
 // based on

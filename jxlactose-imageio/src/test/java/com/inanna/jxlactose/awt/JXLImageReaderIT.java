@@ -1,4 +1,4 @@
-package com.traneptora.jxlatte.awt;
+package com.inanna.jxlactose.awt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -20,11 +20,11 @@ import javax.imageio.stream.MemoryCacheImageInputStream;
 
 import org.junit.jupiter.api.Test;
 
-import com.traneptora.jxlatte.JXLDecoder;
-import com.traneptora.jxlatte.JXLImage;
-import com.traneptora.jxlatte.JXLOptions;
-import com.traneptora.jxlatte.color.ColorFlags;
-import com.traneptora.jxlatte.color.ColorManagement;
+import com.inanna.jxlactose.JXLDecoder;
+import com.inanna.jxlactose.JXLImage;
+import com.inanna.jxlactose.JXLOptions;
+import com.inanna.jxlactose.color.ColorFlags;
+import com.inanna.jxlactose.color.ColorManagement;
 
 class JXLImageReaderIT
 {

@@ -1,14 +1,14 @@
-package com.traneptora.jxlatte.awt;
+package com.inanna.jxlactose.awt;
 
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
 import java.io.IOException;
 
-import com.traneptora.jxlatte.JXLImage;
-import com.traneptora.jxlatte.JXLOptions;
-import com.traneptora.jxlatte.color.ColorFlags;
-import com.traneptora.jxlatte.color.ColorManagement;
-import com.traneptora.jxlatte.util.ImageBuffer;
+import com.inanna.jxlactose.JXLImage;
+import com.inanna.jxlactose.JXLOptions;
+import com.inanna.jxlactose.color.ColorFlags;
+import com.inanna.jxlactose.color.ColorManagement;
+import com.inanna.jxlactose.util.ImageBuffer;
 
 /**
  * Converts a decoded {@link JXLImage} to an sRGB {@link BufferedImage}.

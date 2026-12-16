@@ -1,4 +1,4 @@
-package com.traneptora.jxlatte.awt;
+package com.inanna.jxlactose.awt;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -12,7 +12,7 @@ import javax.imageio.stream.ImageInputStream;
 public class JXLImageReaderSpi
     extends ImageReaderSpi
 {
-    private static final String VENDOR_NAME = "com.traneptora";
+    private static final String VENDOR_NAME = "com.inanna";
     private static final String VERSION = "0.1.0-SNAPSHOT";
     private static final String[] NAMES = {"jxl", "JXL"};
     private static final String[] SUFFIXES = {"jxl"};
