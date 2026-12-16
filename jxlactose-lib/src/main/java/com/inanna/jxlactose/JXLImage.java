@@ -177,6 +177,13 @@ public class JXLImage
                     this.buffer[0].width);
             }
         }
+        // Keep bitDepths aligned with the expanded RGB + extras layout.
+        int[] ndepths = new int[image.bitDepths.length + 2];
+        ndepths[0] = image.bitDepths[0];
+        ndepths[1] = image.bitDepths[0];
+        ndepths[2] = image.bitDepths[0];
+        System.arraycopy(image.bitDepths, 1, ndepths, 3, image.bitDepths.length - 1);
+        image.bitDepths = ndepths;
         image.colorEncoding = ColorFlags.CE_RGB;
         return image;
     }

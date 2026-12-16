@@ -4,6 +4,7 @@ Work-in-progress pure java JPEG XL decoder
 Maven multimodule layout:
 
 - **`jxlactose-lib`** — decoder library (`JXLDecoder`, `JXLImage`, …)
+- **`jxlactose-imageio`** — ImageIO plugin (`JXLImageReader` / SPI); see [jxlactose-imageio/README.md](jxlactose-imageio/README.md) for capabilities and limits
 - **`jxlactose-cli`** — CLI (`JXLactose`) plus PNG/PFM/NPY writers and ICC resources
 
 ## Compiling
