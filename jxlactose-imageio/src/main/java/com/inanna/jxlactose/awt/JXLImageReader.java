@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
+import javax.imageio.IIOException;
 import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.ImageTypeSpecifier;
@@ -17,7 +18,10 @@ import javax.imageio.stream.ImageInputStream;
 
 import com.inanna.jxlactose.JXLDecoder;
 import com.inanna.jxlactose.JXLImage;
+import com.inanna.jxlactose.JXLOptions;
 import com.inanna.jxlactose.bundle.ImageHeader;
+import com.inanna.jxlactose.io.InvalidBitstreamException;
+import com.inanna.jxlactose.io.Loggers;
 import com.inanna.jxlactose.util.Dimension;
 
 // based on https://github.com/Ali-RS/jxlatte/tree/main/src/main/java/com/thebombzen/jxlatte/imageio
@@ -119,15 +123,15 @@ public class JXLImageReader
         if (this.decoded) {
             this.reopenDecoderAfterHeader();
         }
-        JXLImage image = this.decoder.decode();
+        JXLImage image = decodeViaLib(this.decoder::decode);
         this.decoded = true;
         if (image == null) {
-            throw new IOException("No image data decoded from JXL stream");
+            throw new IIOException("No image data decoded from JXL stream");
         }
         this.width = image.getWidth();
         this.height = image.getHeight();
         this.processImageStarted(imageIndex);
-        BufferedImage out = DecodeToBufferedImage.toBufferedImage(image);
+        BufferedImage out = decodeViaLib(() -> DecodeToBufferedImage.toBufferedImage(image));
         this.processImageComplete();
         return out;
     }
@@ -155,8 +159,9 @@ public class JXLImageReader
             return;
         }
         this.bufferInput();
-        this.decoder = new JXLDecoder(new ByteArrayInputStream(this.codestream));
-        this.header = this.decoder.readHeader();
+        this.closeDecoderQuietly();
+        this.decoder = this.createDecoder();
+        this.header = decodeViaLib(this.decoder::readHeader);
         Dimension size = this.header.getOrientedSize();
         this.width = size.width;
         this.height = size.height;
@@ -167,9 +172,16 @@ public class JXLImageReader
         throws IOException
     {
         this.closeDecoderQuietly();
-        this.decoder = new JXLDecoder(new ByteArrayInputStream(this.codestream));
-        this.header = this.decoder.readHeader();
+        this.decoder = this.createDecoder();
+        this.header = decodeViaLib(this.decoder::readHeader);
         this.decoded = false;
+    }
+
+    private JXLDecoder createDecoder()
+    {
+        JXLOptions options = new JXLOptions();
+        options.verbosity = Loggers.LOG_BASE - 1;
+        return new JXLDecoder(new ByteArrayInputStream(this.codestream), options);
     }
 
     private void bufferInput()
@@ -210,6 +222,34 @@ public class JXLImageReader
                 // best-effort dispose
             }
             this.decoder = null;
+        }
+    }
+
+    private interface LibOperation<T>
+    {
+        T run()
+            throws IOException;
+    }
+
+    /**
+     * Runs a jxlactose-lib call and maps decoder failures to {@link IIOException}.
+     * Ordinary I/O errors ({@link java.io.EOFException}, etc.) are rethrown unchanged.
+     */
+    private static <T> T decodeViaLib(LibOperation<T> operation)
+        throws IOException
+    {
+        try {
+            return operation.run();
+        } catch (InvalidBitstreamException e) {
+            throw new IIOException("Invalid JPEG XL bitstream: " + e.getMessage(), e);
+        } catch (IOException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            throw new IIOException("Could not decode JPEG XL image: " + cause.getMessage(), cause);
+        } catch (OutOfMemoryError e) {
+            throw new IIOException("Could not decode JPEG XL image, out of memory (corrupt data or image too large)",
+                e);
         }
     }
 }

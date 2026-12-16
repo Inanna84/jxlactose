@@ -1,5 +1,6 @@
 package com.inanna.jxlactose.awt;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Locale;
@@ -14,20 +15,16 @@ public class JXLImageReaderSpi
 {
     private static final String VENDOR_NAME = "com.inanna";
     private static final String VERSION = "0.1.0-SNAPSHOT";
-    private static final String[] NAMES = {"jxl", "JXL"};
-    private static final String[] SUFFIXES = {"jxl"};
-    private static final String[] MIME_TYPES = {"image/jxl"};
     private static final String READER_CLASS_NAME = JXLImageReader.class.getName();
     private static final String[] WRITER_SPI_NAMES = {};
-    private static final byte[] LONG_HEADER = new byte[] {0x00, 0x00, 0x00, 0x0C, 0x4A, 0x58, 0x4C, 0x20};
 
     public JXLImageReaderSpi()
     {
         super(VENDOR_NAME,
             VERSION,
-            NAMES,
-            SUFFIXES,
-            MIME_TYPES,
+            JXLFormat.FORMAT_NAMES,
+            JXLFormat.SUFFIXES,
+            JXLFormat.MIME_TYPES,
             READER_CLASS_NAME,
             new Class<?>[] {ImageInputStream.class},
             WRITER_SPI_NAMES,
@@ -47,14 +44,29 @@ public class JXLImageReaderSpi
         if (!(source instanceof ImageInputStream)) {
             return false;
         }
-        ImageInputStream is = (ImageInputStream)source;
-        is.mark();
+        return canDecode((ImageInputStream)source);
+    }
+
+    private static boolean canDecode(ImageInputStream stream)
+        throws IOException
+    {
+        stream.mark();
         try {
-            byte[] header = new byte[8];
-            is.readFully(header);
-            return (header[0] == (byte)0xFF && header[1] == (byte)0x0A) || Arrays.equals(header, LONG_HEADER);
+            byte[] signature = new byte[JXLFormat.CONTAINER_SIGNATURE.length];
+
+            // Codestream magic is only 2 bytes; test first so short streams still match
+            stream.readFully(signature, 0, JXLFormat.CODESTREAM_SIGNATURE.length);
+            if (JXLFormat.startsWith(signature, JXLFormat.CODESTREAM_SIGNATURE)) {
+                return true;
+            }
+
+            stream.readFully(signature, JXLFormat.CODESTREAM_SIGNATURE.length,
+                signature.length - JXLFormat.CODESTREAM_SIGNATURE.length);
+            return Arrays.equals(signature, JXLFormat.CONTAINER_SIGNATURE);
+        } catch (EOFException ignore) {
+            return false;
         } finally {
-            is.reset();
+            stream.reset();
         }
     }
 
@@ -67,6 +79,6 @@ public class JXLImageReaderSpi
     @Override
     public String getDescription(Locale locale)
     {
-        return "Loads JPEG-XL files (.jxl)";
+        return "JPEG XL (JXL) image reader";
     }
 }

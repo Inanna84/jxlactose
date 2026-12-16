@@ -1,0 +1,72 @@
+# jxlactose-imageio
+
+ImageIO plugin for reading [JPEG XL](https://jpeg.org/jpegxl/) (JXL) images. It wraps
+`jxlactose-lib`, the pure Java JPEG XL decoder in this repository.
+
+**Status:** Work in progress, read only. There is no writer.
+
+This file tracks what the plugin supports, its limits, and known gaps. Keep it up to date when the plugin changes.
+See also GitHub issue [#28](https://github.com/Inanna84/jxlactose/issues/28).
+
+## Requirements
+
+| Requirement | Notes |
+|-------------|-------|
+| Java 8+ at runtime | Same bytecode target as the rest of the project. |
+| `jxlactose-lib` on the class path | Declared as a Maven dependency of this module. |
+
+```xml
+<dependency>
+  <groupId>com.inanna</groupId>
+  <artifactId>jxlactose-imageio</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+</dependency>
+```
+
+## Format registration
+
+| Property | Value |
+|----------|-------|
+| Format names | `jxl`, `JXL`, `jpeg-xl`, `JPEG-XL` |
+| Suffixes | `jxl` |
+| MIME types | `image/jxl` |
+| Input types | `ImageInputStream` |
+| Detection | Raw codestream (`FF 0A`) and ISO BMFF container (`00 00 00 0C 'JXL ' 0D 0A 87 0A`) |
+
+## Capabilities
+
+✔ supported, ◐ partial, ✘ not supported, ☐ planned
+
+| Feature | Status | Notes |
+|---------|:------:|-------|
+| Raw codestream and container files | ✔ | Both magic values are detected. |
+| Lossless (Modular) / lossy (VarDCT) | ✔ | Via `jxlactose-lib`. |
+| Size and image types without full decode | ✔ | Uses `JXLDecoder.readHeader()`. |
+| Alpha channel | ✔ | Premultiplied alpha is converted to straight alpha before packing. |
+| Output as sRGB 8-bit packed | ✔ | `TYPE_INT_RGB` / `TYPE_INT_ARGB` via `DecodeToBufferedImage`. |
+| Grayscale | ◐ | Expanded to RGB (`fillColor()`), not `TYPE_BYTE_GRAY`. |
+| Embedded ICC profile | ✘ | Ignored; colors are converted to sRGB. |
+| 9–16 bit / float samples | ◐ | Decoded by the lib, then packed to 8-bit sRGB. |
+| HDR (PQ, HLG) | ◐ | Tone-mapped to SDR sRGB by the lib transform, then 8-bit packed. |
+| Source region / subsampling / bands | ✘ | `ImageReadParam` is ignored for now. |
+| Progress listener / abort | ◐ | Decode is one step; progress only around the final pack. |
+| Image / stream metadata | ✘ | `getImageMetadata` / `getStreamMetadata` return `null`. |
+| Exif / XMP container boxes | ✘ | Skipped by the decoder; not read by the plugin. |
+| Animation / multiple images | ✘ | `getNumImages` always returns 1. |
+| Progressive / ROI decode | ✘ | Full image decode only. |
+| `readRaster` | ✘ | |
+| Writing | ✘ | |
+
+## Limits
+
+- **Input is fully buffered** into a `byte[]` before header read or decode. Large files use memory proportional to the compressed size plus decoded buffers.
+- **`read` always decodes the whole image.** The decoder cannot decode only a region.
+- **Decoder logging** is silenced (`JXLOptions.verbosity` below `Loggers.LOG_BASE`). Invalid bitstreams and other decoder failures are reported as `IIOException`.
+- **One image index** (`0`) only.
+
+## Planned follow-ups (#28)
+
+- 8/16-bit interleaved types, gray without RGB expansion, usable ICC color spaces
+- Honor `ImageReadParam` (region, subsampling, destination) on a cached decode
+- Stream adapter instead of full `byte[]` buffering
+- Standard metadata; Exif/XMP from container boxes

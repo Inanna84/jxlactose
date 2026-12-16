@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Iterator;
 
+import javax.imageio.IIOException;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.ImageTypeSpecifier;
@@ -39,6 +40,7 @@ class JXLImageReaderIT
         assertTrue(ImageIO.getImageReadersBySuffix("jxl").hasNext(), "suffix jxl");
         assertTrue(ImageIO.getImageReadersByMIMEType("image/jxl").hasNext(), "mime image/jxl");
         assertTrue(ImageIO.getImageReadersByFormatName("jxl").hasNext(), "format jxl");
+        assertTrue(ImageIO.getImageReadersByFormatName("jpeg-xl").hasNext(), "format jpeg-xl");
     }
 
     @Test
@@ -52,6 +54,22 @@ class JXLImageReaderIT
             assertTrue(spi.canDecodeInput(codestream));
             assertTrue(spi.canDecodeInput(container));
             assertFalse(spi.canDecodeInput(junk));
+        }
+    }
+
+    @Test
+    void corruptCodestreamYieldsIIOException()
+        throws IOException
+    {
+        // Valid codestream magic, invalid payload
+        byte[] junk = new byte[] {(byte)0xFF, 0x0A, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05};
+        ImageReader reader = new JXLImageReader(new JXLImageReaderSpi());
+        try (ImageInputStream iis = memoryStream(junk)) {
+            reader.setInput(iis);
+            assertThrows(IIOException.class, () -> reader.getWidth(0));
+            assertThrows(IIOException.class, () -> reader.read(0));
+        } finally {
+            reader.dispose();
         }
     }
 
