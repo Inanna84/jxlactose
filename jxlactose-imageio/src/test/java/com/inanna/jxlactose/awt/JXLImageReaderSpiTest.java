@@ -1,6 +1,7 @@
 package com.inanna.jxlactose.awt;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
@@ -18,6 +19,12 @@ class JXLImageReaderSpiTest
 {
 
     private final JXLImageReaderSpi provider = new JXLImageReaderSpi();
+
+    @Test
+    void canDecodeInputRejectsNull()
+    {
+        assertThrows(IllegalArgumentException.class, () -> this.provider.canDecodeInput(null));
+    }
 
     @Test
     void canDecodeCodestreamMinimal()

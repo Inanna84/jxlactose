@@ -8,6 +8,13 @@ ImageIO plugin for reading [JPEG XL](https://jpeg.org/jpegxl/) (JXL) images. It 
 This file tracks what the plugin supports, its limits, and known gaps. Keep it up to date when the plugin changes.
 See also GitHub issue [#28](https://github.com/Inanna84/jxlactose/issues/28).
 
+## Attribution
+
+The ImageIO SPI / `ImageReader` layout was adapted from earlier pure-Java JXL ImageIO work:
+
+- [Ali-RS/jxlatte](https://github.com/Ali-RS/jxlatte) `imageio` package (MIT; same decoder lineage as this project)
+- [Yttr / Lib39 Avant](https://git.sleeping.town/exa.mods/Yttr) `JXLImageReader` (unascribed)
+
 ## Requirements
 
 | Requirement | Notes |

@@ -123,8 +123,13 @@ public class JXLImageReader
         if (this.decoded) {
             this.reopenDecoderAfterHeader();
         }
-        JXLImage image = decodeViaLib(this.decoder::decode);
-        this.decoded = true;
+        JXLImage image;
+        try {
+            image = decodeViaLib(this.decoder::decode);
+        } finally {
+            // Success or failure: the decoder is past a clean post-header state.
+            this.decoded = true;
+        }
         if (image == null) {
             throw new IIOException("No image data decoded from JXL stream");
         }

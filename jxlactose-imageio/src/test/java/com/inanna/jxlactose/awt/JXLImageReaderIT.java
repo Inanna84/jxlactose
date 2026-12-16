@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Iterator;
@@ -162,6 +163,96 @@ class JXLImageReaderIT
         } finally {
             reader.dispose();
         }
+    }
+
+    @Test
+    void retryAfterFailedDecodeReopensDecoder()
+        throws IOException
+    {
+        // Header parses; payload truncated so decode fails. A second read must reopen
+        // rather than reuse a half-consumed decoder (which used to yield "No image data").
+        byte[] full;
+        try (InputStream in = sample("art.jxl")) {
+            full = readAll(in);
+        }
+        byte[] truncated = java.util.Arrays.copyOf(full, Math.min(30, full.length));
+
+        ImageReader reader = new JXLImageReader(new JXLImageReaderSpi());
+        try (ImageInputStream iis = memoryStream(truncated)) {
+            reader.setInput(iis);
+            assertEquals(128, reader.getWidth(0));
+            IOException first = assertThrows(IOException.class, () -> reader.read(0));
+            IOException second = assertThrows(IOException.class, () -> reader.read(0));
+            assertEquals(first.getClass(), second.getClass(),
+                "retry should fail the same way after reopening, not with a stale decoder");
+            String secondMsg = second.getMessage() == null ? "" : second.getMessage();
+            assertFalse(secondMsg.contains("No image data"), "stale decoder after failed decode");
+        } finally {
+            reader.dispose();
+        }
+    }
+
+    @Test
+    void readsRgbWithAlphaAsArgb()
+        throws IOException
+    {
+        try (InputStream in = sample("float32-alpha-vardct.jxl");
+            ImageInputStream iis = ImageIO.createImageInputStream(in)) {
+            assertNotNull(iis);
+            ImageReader reader = firstJxlReader(iis);
+            try {
+                assertEquals(64, reader.getWidth(0));
+                assertEquals(48, reader.getHeight(0));
+                BufferedImage image = reader.read(0);
+                assertEquals(BufferedImage.TYPE_INT_ARGB, image.getType());
+                assertEquals(64, image.getWidth());
+                assertEquals(48, image.getHeight());
+                // Sample has a horizontal alpha ramp; left edge should be (near) transparent.
+                int alphaLeft = (image.getRGB(0, 24) >>> 24) & 0xFF;
+                int alphaRight = (image.getRGB(63, 24) >>> 24) & 0xFF;
+                assertTrue(alphaLeft < alphaRight, "alpha ramp left < right");
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
+
+    @Test
+    void readsGrayExpandedToRgbWithAlpha()
+        throws IOException
+    {
+        try (InputStream in = sample("float32-alpha-vardct-gray.jxl");
+            ImageInputStream iis = ImageIO.createImageInputStream(in)) {
+            assertNotNull(iis);
+            ImageReader reader = firstJxlReader(iis);
+            try {
+                assertEquals(64, reader.getWidth(0));
+                assertEquals(48, reader.getHeight(0));
+                BufferedImage image = reader.read(0);
+                // Grayscale is expanded via fillColor(); alpha keeps ARGB.
+                assertEquals(BufferedImage.TYPE_INT_ARGB, image.getType());
+                int rgb = image.getRGB(32, 24);
+                int r = (rgb >> 16) & 0xFF;
+                int g = (rgb >> 8) & 0xFF;
+                int b = rgb & 0xFF;
+                assertEquals(r, g, "gray expanded: R == G");
+                assertEquals(g, b, "gray expanded: G == B");
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
+
+    private static byte[] readAll(InputStream in)
+        throws IOException
+    {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        byte[] chunk = new byte[4096];
+        int n;
+        while ((n = in.read(chunk)) != -1) {
+            baos.write(chunk, 0, n);
+        }
+        return baos.toByteArray();
     }
 
     private static InputStream sample(String name)

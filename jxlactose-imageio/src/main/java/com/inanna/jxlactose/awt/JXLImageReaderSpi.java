@@ -41,6 +41,9 @@ public class JXLImageReaderSpi
     public boolean canDecodeInput(Object source)
         throws IOException
     {
+        if (source == null) {
+            throw new IllegalArgumentException("source == null");
+        }
         if (!(source instanceof ImageInputStream)) {
             return false;
         }
