@@ -45,6 +45,7 @@ class JXLDecoderSamplesIT
             Arguments.of("vardct-lf-groups-2080x32.jxl", 2080, 32, 3),
             Arguments.of("sollevante-hdr.jxl", 3840, 2160, 3),
             Arguments.of("vardct-filters-61x43.jxl", 61, 43, 3),
+            Arguments.of("vardct-upsampling4-64x52.jxl", 64, 52, 3),
             Arguments.of("wb-rainbow.jxl", 2048, 1152, 3),
             Arguments.of("white.jxl", 320, 240, 3));
     }
