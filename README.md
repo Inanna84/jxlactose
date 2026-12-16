@@ -162,7 +162,7 @@ Humans remain responsible for the contribution; agents must not add `Signed-off-
 ### Before opening a PR
 
 - Run `mvn verify` locally
-- Match existing style (packages under `com.traneptora.jxlactose`, Java 8 APIs only)
+- Match existing style (packages under `com.inanna.jxlactose`, Java 8 APIs only)
 - Include or update tests when behavior changes
 - Do not bump version / `JXLactose.JXLACTOSE_VERSION` unless the change is a release
 - If AI-assisted, include the `Assisted-by` trailer on each relevant commit

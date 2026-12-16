@@ -44,7 +44,7 @@
                 <configuration>
                     <archive>
                         <manifestEntries>
-                            <Automatic-Module-Name>com.traneptora.jxlactose</Automatic-Module-Name>
+                            <Automatic-Module-Name>com.inanna.jxlactose</Automatic-Module-Name>
                         </manifestEntries>
                     </archive>
                 </configuration>
@@ -91,7 +91,7 @@
                             <archive>
                                 <manifestEntries>
                                     <Multi-Release>true</Multi-Release>
-                                    <Automatic-Module-Name>com.traneptora.jxlactose</Automatic-Module-Name>
+                                    <Automatic-Module-Name>com.inanna.jxlactose</Automatic-Module-Name>
                                 </manifestEntries>
                             </archive>
                         </configuration>

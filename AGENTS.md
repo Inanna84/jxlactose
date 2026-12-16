@@ -26,13 +26,13 @@ Jitpack: `mvn clean install -DskipTests` (openjdk21 so Multi-Release `module-inf
 
 ### Artifacts
 
-- `jxlactose-lib`: Java 8 bytecode + (when built on JDK ≥ 21) Multi-Release `META-INF/versions/21/module-info.class`, `Automatic-Module-Name: com.traneptora.jxlactose`.
-- `jxlactose-cli` shaded uber-JAR: same Multi-Release `module-info` from the lib (kept when shading), `Multi-Release: true`, `Main-Class: com.traneptora.jxlactose.JXLactose`.
+- `jxlactose-lib`: Java 8 bytecode + (when built on JDK ≥ 21) Multi-Release `META-INF/versions/21/module-info.class`, `Automatic-Module-Name: com.inanna.jxlactose`.
+- `jxlactose-cli` shaded uber-JAR: same Multi-Release `module-info` from the lib (kept when shading), `Multi-Release: true`, `Main-Class: com.inanna.jxlactose.JXLactose`.
 - Root `LICENSE` is packaged as `META-INF/LICENSE` in the binary and sources JARs (resource in the parent `pom.xml`, repeated in `jxlactose-cli/pom.xml`, which overrides `<resources>`); shading keeps only the CLI's copy.
 
 ## Layout / entrypoints
 
-- `jxlactose-lib/.../com/traneptora/jxlactose/` — `JXLDecoder` → `JXLImage`; packages `bundle`, `color`, `entropy`, `frame`, bitstream `io`, `util`
+- `jxlactose-lib/.../com/inanna/jxlactose/` — `JXLDecoder` → `JXLImage`; packages `bundle`, `color`, `entropy`, `frame`, bitstream `io`, `util`
 - Options split: `JXLOptions` (lib, decoder: verbosity / parseOnly / renderVarblocks / norenderSpotColors) vs `CliOptions` (cli, paths + PNG/PFM/NPY + conformance side outputs)
 - `jxlactose-cli/` — `JXLactose` (main), `io.PNGWriter`, `io.PFMWriter`, `io.NpyWriter`
 - ICC (CLI classpath root): `jxlactose-cli/src/main/resources/{bt2020-d65-pq,bt709-d65-srgb}.icc.zz` via `PNGWriter.class.getResourceAsStream("/….icc.zz")`

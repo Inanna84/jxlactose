@@ -1,0 +1,247 @@
+package com.inanna.jxlactose.entropy;
+
+import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Deque;
+
+import com.inanna.jxlactose.io.Bitreader;
+import com.inanna.jxlactose.io.InvalidBitstreamException;
+
+public class ANSSymbolDistribution
+    extends SymbolDistribution
+{
+
+    private static final VLCTable distPrefixTable = new VLCTable(7, new int[][] {
+        {10, 3}, {12, 7}, {7, 3}, {3, 4}, {6, 3}, {8, 3}, {9, 3}, {5, 4},
+        {10, 3}, {4, 4}, {7, 3}, {1, 4}, {6, 3}, {8, 3}, {9, 3}, {2, 4},
+        {10, 3}, {0, 5}, {7, 3}, {3, 4}, {6, 3}, {8, 3}, {9, 3}, {5, 4},
+        {10, 3}, {4, 4}, {7, 3}, {1, 4}, {6, 3}, {8, 3}, {9, 3}, {2, 4},
+        {10, 3}, {11, 6}, {7, 3}, {3, 4}, {6, 3}, {8, 3}, {9, 3}, {5, 4},
+        {10, 3}, {4, 4}, {7, 3}, {1, 4}, {6, 3}, {8, 3}, {9, 3}, {2, 4},
+        {10, 3}, {0, 5}, {7, 3}, {3, 4}, {6, 3}, {8, 3}, {9, 3}, {5, 4},
+        {10, 3}, {4, 4}, {7, 3}, {1, 4}, {6, 3}, {8, 3}, {9, 3}, {2, 4},
+        {10, 3}, {13, 7}, {7, 3}, {3, 4}, {6, 3}, {8, 3}, {9, 3}, {5, 4},
+        {10, 3}, {4, 4}, {7, 3}, {1, 4}, {6, 3}, {8, 3}, {9, 3}, {2, 4},
+        {10, 3}, {0, 5}, {7, 3}, {3, 4}, {6, 3}, {8, 3}, {9, 3}, {5, 4},
+        {10, 3}, {4, 4}, {7, 3}, {1, 4}, {6, 3}, {8, 3}, {9, 3}, {2, 4},
+        {10, 3}, {11, 6}, {7, 3}, {3, 4}, {6, 3}, {8, 3}, {9, 3}, {5, 4},
+        {10, 3}, {4, 4}, {7, 3}, {1, 4}, {6, 3}, {8, 3}, {9, 3}, {2, 4},
+        {10, 3}, {0, 5}, {7, 3}, {3, 4}, {6, 3}, {8, 3}, {9, 3}, {5, 4},
+        {10, 3}, {4, 4}, {7, 3}, {1, 4}, {6, 3}, {8, 3}, {9, 3}, {2, 4},
+    });
+
+    private int[] frequencies;
+    private int[] cutoffs;
+    private int[] symbols;
+    private int[] offsets;
+    private int bucketMask;
+
+    public ANSSymbolDistribution(Bitreader reader, int logAlphabetSize)
+        throws IOException
+    {
+        this.logAlphabetSize = logAlphabetSize;
+        int uniqPos = -1;
+        if (reader.readBool()) {
+            // simple distribution
+            if (reader.readBool()) {
+                int v1 = reader.readU8();
+                int v2 = reader.readU8();
+                if (v1 == v2) {
+                    throw new InvalidBitstreamException("Overlapping dual peak distribution");
+                }
+                this.alphabetSize = 1 + Math.max(v1, v2);
+                if (this.alphabetSize > (1 << logAlphabetSize)) {
+                    throw new InvalidBitstreamException("Illegal Alphabet Size: " + this.alphabetSize);
+                }
+                this.frequencies = new int[this.alphabetSize];
+                this.frequencies[v1] = reader.readBits(12);
+                this.frequencies[v2] = (1 << 12) - this.frequencies[v1];
+                if (this.frequencies[v1] == 0) {
+                    uniqPos = v2;
+                }
+            } else {
+                int x = reader.readU8();
+                this.alphabetSize = 1 + x;
+                this.frequencies = new int[this.alphabetSize];
+                this.frequencies[x] = 1 << 12;
+                uniqPos = x;
+            }
+        } else if (reader.readBool()) {
+            // flat distribution
+            this.alphabetSize = 1 + reader.readU8();
+            if (this.alphabetSize > (1 << logAlphabetSize)) {
+                throw new InvalidBitstreamException("Illegal Alphabet Size: " + this.alphabetSize);
+            }
+            if (this.alphabetSize == 1) {
+                uniqPos = 0;
+            }
+            this.frequencies = new int[this.alphabetSize];
+            for (int i = 0; i < this.alphabetSize; i++) {
+                this.frequencies[i] = (1 << 12) / this.alphabetSize;
+            }
+            for (int i = 0; i < (1 << 12) % this.alphabetSize; i++) {
+                this.frequencies[i]++;
+            }
+        } else {
+            int len;
+            for (len = 0; len < 3; len++) {
+                if (!reader.readBool()) {
+                    break;
+                }
+            }
+            int shift = (reader.readBits(len) | (1 << len)) - 1;
+            if (shift > 13) {
+                throw new InvalidBitstreamException("Shift > 13");
+            }
+            this.alphabetSize = 3 + reader.readU8();
+            if (this.alphabetSize > (1 << logAlphabetSize)) {
+                throw new InvalidBitstreamException("Illegal Alphabet Size: " + this.alphabetSize);
+            }
+            this.frequencies = new int[this.alphabetSize];
+            int[] logCounts = new int[this.alphabetSize];
+            int[] same = new int[this.alphabetSize];
+            int omitLog = -1;
+            int omitPos = -1;
+            for (int i = 0; i < this.alphabetSize; i++) {
+                logCounts[i] = distPrefixTable.getVLC(reader);
+                if (logCounts[i] == 13) {
+                    int rle = reader.readU8();
+                    same[i] = rle + 5;
+                    i += rle + 3;
+                    continue;
+                }
+                if (logCounts[i] > omitLog) {
+                    omitLog = logCounts[i];
+                    omitPos = i;
+                }
+            }
+
+            if (omitPos < 0 || omitPos + 1 < this.alphabetSize && logCounts[omitPos + 1] == 13) {
+                throw new InvalidBitstreamException("Invalid OmitPos");
+            }
+
+            int totalCount = 0, numSame = 0, prev = 0;
+            for (int i = 0; i < this.alphabetSize; i++) {
+                if (same[i] != 0) {
+                    numSame = same[i] - 1;
+                    prev = i > 0 ? this.frequencies[i - 1] : 0;
+                }
+                if (numSame != 0) {
+                    this.frequencies[i] = prev;
+                    numSame--;
+                } else {
+                    if (i == omitPos || logCounts[i] == 0) {
+                        continue;
+                    }
+                    if (logCounts[i] == 1) {
+                        this.frequencies[i] = 1;
+                    } else {
+                        int bitcount = shift - ((12 - logCounts[i] + 1) >> 1);
+                        if (bitcount < 0) {
+                            bitcount = 0;
+                        }
+                        if (bitcount > logCounts[i] - 1) {
+                            bitcount = logCounts[i] - 1;
+                        }
+                        this.frequencies[i] =
+                            (1 << (logCounts[i] - 1)) + (reader.readBits(bitcount) << (logCounts[i] - 1 - bitcount));
+                    }
+                }
+                totalCount += this.frequencies[i];
+            }
+            this.frequencies[omitPos] = (1 << 12) - totalCount;
+        }
+        this.generateAliasMapping(uniqPos);
+    }
+
+    @Override
+    public int readSymbol(Bitreader reader, EntropyState stateObj)
+        throws IOException
+    {
+        int state = stateObj.hasState() ? stateObj.getState() : reader.readBits(32);
+        int index = state & 0xFFF;
+        int i = index >>> this.logBucketSize;
+        int pos = index & this.bucketMask;
+        boolean greater = pos >= this.cutoffs[i];
+        int symbol = greater ? this.symbols[i] : i;
+        int offset = greater ? this.offsets[i] + pos : pos;
+        state = this.frequencies[symbol] * (state >>> 12) + offset;
+        if (state == (state & 0xffff)) {
+            state = (state << 16) | reader.readBits(16);
+        }
+        stateObj.setState(state);
+        return symbol;
+    }
+
+    private void generateAliasMapping(int uniqPos)
+    {
+
+        this.logBucketSize = 12 - this.logAlphabetSize;
+        this.bucketMask = (1 << this.logBucketSize) - 1;
+        Deque<Integer> overfull = new ArrayDeque<>();
+        Deque<Integer> underfull = new ArrayDeque<>();
+        int bucketSize = 1 << this.logBucketSize;
+        int tableSize = 1 << this.logAlphabetSize;
+
+        this.symbols = new int[tableSize];
+        this.cutoffs = new int[tableSize];
+        this.offsets = new int[tableSize];
+
+        if (uniqPos >= 0) {
+            for (int i = 0; i < tableSize; i++) {
+                this.symbols[i] = uniqPos;
+                this.offsets[i] = i * bucketSize;
+                this.cutoffs[i] = 0;
+            }
+            return;
+        }
+
+        for (int i = 0; i < this.alphabetSize; i++) {
+            this.cutoffs[i] = this.frequencies[i];
+            this.symbols[i] = i;
+            if (this.cutoffs[i] > bucketSize) {
+                overfull.addLast(i);
+            } else if (this.cutoffs[i] < bucketSize) {
+                underfull.addLast(i);
+            }
+        }
+
+        for (int i = this.alphabetSize; i < tableSize; i++) {
+            underfull.addLast(i);
+        }
+
+        while (!overfull.isEmpty()) {
+            int u = underfull.removeLast();
+            int o = overfull.removeLast();
+            int by = bucketSize - this.cutoffs[u];
+            this.cutoffs[o] -= by;
+            this.symbols[u] = o;
+            this.offsets[u] = this.cutoffs[o];
+            if (this.cutoffs[o] < bucketSize) {
+                underfull.addLast(o);
+            } else if (this.cutoffs[o] > bucketSize) {
+                overfull.addLast(o);
+            }
+        }
+
+        for (int i = 0; i < tableSize; i++) {
+            if (this.cutoffs[i] == bucketSize) {
+                this.symbols[i] = i;
+                this.offsets[i] = 0;
+                this.cutoffs[i] = 0;
+            } else {
+                this.offsets[i] -= this.cutoffs[i];
+            }
+        }
+    }
+
+    @Override
+    public String toString()
+    {
+        return String.format(
+            "ANSSymbolDistribution [config=%s, logBucketSize=%s, alphabetSize=%s, logAlphabetSize=%s, frequencies=%s, cutoffs=%s, symbols=%s, offsets=%s]",
+            this.config, this.logBucketSize, this.alphabetSize, this.logAlphabetSize, Arrays.toString(this.frequencies),
+            Arrays.toString(this.cutoffs), Arrays.toString(this.symbols), Arrays.toString(this.offsets));
+    }
+}

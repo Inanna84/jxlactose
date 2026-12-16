@@ -72,7 +72,7 @@
                 <configuration>
                     <archive>
                         <manifest>
-                            <mainClass>com.traneptora.jxlactose.JXLactose</mainClass>
+                            <mainClass>com.inanna.jxlactose.JXLactose</mainClass>
                         </manifest>
                     </archive>
                 </configuration>
@@ -90,10 +90,10 @@
                             <createDependencyReducedPom>false</createDependencyReducedPom>
                             <transformers>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                                    <mainClass>com.traneptora.jxlactose.JXLactose</mainClass>
+                                    <mainClass>com.inanna.jxlactose.JXLactose</mainClass>
                                     <manifestEntries>
                                         <Multi-Release>true</Multi-Release>
-                                        <Automatic-Module-Name>com.traneptora.jxlactose</Automatic-Module-Name>
+                                        <Automatic-Module-Name>com.inanna.jxlactose</Automatic-Module-Name>
                                     </manifestEntries>
                                 </transformer>
                             </transformers>
