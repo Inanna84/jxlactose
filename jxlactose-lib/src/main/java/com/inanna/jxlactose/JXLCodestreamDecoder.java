@@ -821,7 +821,7 @@ public class JXLCodestreamDecoder
 
     private Loggers defaultLoggers()
     {
-        return Loggers.preferSlf4j(Loggers.toPrintWriter(this.options,
+        return Loggers.preferSlf4j(this.options, Loggers.toPrintWriter(this.options,
             new PrintWriter(new OutputStreamWriter(System.err, StandardCharsets.UTF_8))));
     }
 }

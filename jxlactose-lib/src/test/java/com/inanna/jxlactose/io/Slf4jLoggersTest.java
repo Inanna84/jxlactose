@@ -10,6 +10,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.slf4j.helpers.MarkerIgnoringBase;
 
+import com.inanna.jxlactose.JXLOptions;
+
 class Slf4jLoggersTest
 {
 
@@ -22,7 +24,9 @@ class Slf4jLoggersTest
         recording.infoEnabled = true;
         recording.errorEnabled = true;
 
-        Loggers loggers = new Slf4jLoggers(recording);
+        JXLOptions options = new JXLOptions();
+        options.verbosity = LogLevel.TRACE;
+        Loggers loggers = new Slf4jLoggers(options, recording);
         loggers.error("err %d", 1);
         loggers.info("inf %d", 2);
         loggers.log(LogLevel.VERBOSE, "verb %d", 3);
@@ -31,6 +35,30 @@ class Slf4jLoggersTest
         assertEquals(Collections.singletonList("err 1"), recording.errors);
         assertEquals(Collections.singletonList("inf 2"), recording.infos);
         assertEquals(Collections.singletonList("verb 3"), recording.debugs);
+        assertTrue(recording.traces.isEmpty());
+    }
+
+    @Test
+    void respectsVerbosityThreshold()
+    {
+        RecordingLogger recording = new RecordingLogger();
+        recording.traceEnabled = true;
+        recording.debugEnabled = true;
+        recording.infoEnabled = true;
+        recording.errorEnabled = true;
+
+        JXLOptions options = new JXLOptions();
+        options.verbosity = LogLevel.INFO;
+        Loggers loggers = new Slf4jLoggers(options, recording);
+
+        loggers.info("hello %s", "world");
+        loggers.log(LogLevel.VERBOSE, "noisy");
+        loggers.log(LogLevel.TRACE, "noisier");
+        loggers.error("boom");
+
+        assertEquals(Collections.singletonList("hello world"), recording.infos);
+        assertEquals(Collections.singletonList("boom"), recording.errors);
+        assertTrue(recording.debugs.isEmpty());
         assertTrue(recording.traces.isEmpty());
     }
 

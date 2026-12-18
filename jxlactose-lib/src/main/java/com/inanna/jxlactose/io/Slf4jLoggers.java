@@ -5,14 +5,16 @@ import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.inanna.jxlactose.JXLOptions;
+
 /**
  * {@link Loggers} backed by SLF4J. Level mapping:
  * {@link LogLevel#ERROR}→error, {@link LogLevel#BASE}/{@link LogLevel#INFO}→info,
  * {@link LogLevel#VERBOSE}→debug, {@link LogLevel#TRACE}→trace.
  * <p>
- * Filtering is done by the SLF4J binding ({@code is*Enabled}); {@link JXLOptions#verbosity}
- * is not consulted. Requires {@code slf4j-api} on the classpath (optional dependency of
- * {@code jxlactose-lib}).
+ * Messages are emitted only when {@code level.threshold() <= options.verbosity.threshold()}
+ * and the SLF4J binding reports the mapped level as enabled. Requires {@code slf4j-api} on
+ * the classpath (optional dependency of {@code jxlactose-lib}).
  */
 public final class Slf4jLoggers
     implements Loggers
@@ -20,35 +22,44 @@ public final class Slf4jLoggers
 
     private static final String DEFAULT_NAME = "com.inanna.jxlactose";
 
+    private final JXLOptions options;
     private final Logger logger;
 
     /**
      * Uses the logger named {@code com.inanna.jxlactose}.
+     *
+     * @param options decoder options providing the verbosity threshold
      */
-    public Slf4jLoggers()
+    public Slf4jLoggers(JXLOptions options)
     {
-        this(LoggerFactory.getLogger(DEFAULT_NAME));
+        this(options, LoggerFactory.getLogger(DEFAULT_NAME));
     }
 
     /**
+     * @param options decoder options providing the verbosity threshold
      * @param name SLF4J logger name
      */
-    public Slf4jLoggers(String name)
+    public Slf4jLoggers(JXLOptions options, String name)
     {
-        this(LoggerFactory.getLogger(name));
+        this(options, LoggerFactory.getLogger(name));
     }
 
     /**
+     * @param options decoder options providing the verbosity threshold
      * @param logger SLF4J logger to write to
      */
-    public Slf4jLoggers(Logger logger)
+    public Slf4jLoggers(JXLOptions options, Logger logger)
     {
+        this.options = options;
         this.logger = logger;
     }
 
     @Override
     public void log(LogLevel level, String format, Object... args)
     {
+        if (level.threshold() > this.options.verbosity.threshold()) {
+            return;
+        }
         switch (level) {
             case ERROR:
                 if (this.logger.isErrorEnabled()) {

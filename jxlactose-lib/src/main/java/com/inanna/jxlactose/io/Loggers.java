@@ -10,8 +10,8 @@ import com.inanna.jxlactose.util.functional.FunctionalHelper;
  * Decoder logging sink. Call sites use {@link #log(LogLevel, String, Object...)} or the
  * shortcuts {@link #info} / {@link #error}.
  * <p>
- * Default decode/readHeader paths prefer {@link #preferSlf4j(Loggers) SLF4J when present}
- * on the classpath; otherwise they fall back to {@link PrintWriterLoggers} (stderr) or
+ * Default decode/readHeader paths prefer {@link #preferSlf4j(JXLOptions, Loggers) SLF4J when
+ * present} on the classpath; otherwise they fall back to {@link PrintWriterLoggers} (stderr) or
  * {@link #noop()} (ImageIO). {@link #noop()} discards all messages.
  * <p>
  * Array arguments are stringified with {@link Arrays#toString} / {@link Arrays#deepToString}
@@ -129,17 +129,18 @@ public interface Loggers
     }
 
     /**
-     * Returns a {@link Slf4jLoggers} when SLF4J is on the classpath; otherwise {@code fallback}.
-     * Used by default decoder and ImageIO entry points so apps with a binding get normal log
-     * control without wiring a logger explicitly.
+     * Returns a {@link Slf4jLoggers} gated by {@code options.verbosity} when SLF4J is on the
+     * classpath; otherwise {@code fallback}. Used by default decoder and ImageIO entry points
+     * so apps with a binding get normal log control without wiring a logger explicitly.
      *
+     * @param options decoder options providing the verbosity threshold for {@link Slf4jLoggers}
      * @param fallback logger used when SLF4J is absent (e.g. {@link #toPrintWriter} or {@link #noop()})
      * @return SLF4J-backed logger or {@code fallback}
      */
-    static Loggers preferSlf4j(Loggers fallback)
+    static Loggers preferSlf4j(JXLOptions options, Loggers fallback)
     {
         if (slf4jAvailable()) {
-            return new Slf4jLoggers();
+            return new Slf4jLoggers(options);
         }
         return fallback;
     }

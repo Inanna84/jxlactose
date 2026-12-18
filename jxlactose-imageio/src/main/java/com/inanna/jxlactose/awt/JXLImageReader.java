@@ -190,12 +190,12 @@ public class JXLImageReader
     }
 
     /**
-     * Prefer SLF4J when present so host apps control decoder noise; otherwise stay silent
-     * (do not write decoder diagnostics to stderr from ImageIO).
+     * Prefer SLF4J when present (still gated by default {@link JXLOptions#verbosity});
+     * otherwise stay silent (do not write decoder diagnostics to stderr from ImageIO).
      */
     private Loggers decoderLoggers()
     {
-        return Loggers.preferSlf4j(Loggers.noop());
+        return Loggers.preferSlf4j(new JXLOptions(), Loggers.noop());
     }
 
     private void bufferInput()
