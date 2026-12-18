@@ -1,4 +1,7 @@
 # jxlactose
+
+[![Java CI](https://github.com/Inanna84/jxlatte-maven/actions/workflows/ci.yml/badge.svg)](https://github.com/Inanna84/jxlatte-maven/actions/workflows/ci.yml)
+
 Work-in-progress pure java JPEG XL decoder
 
 Maven multimodule layout:
