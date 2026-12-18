@@ -1,5 +1,18 @@
 # Third-party sample files
 
+## ImageIO bit-depth / grayscale fixtures
+
+Synthetic 64×48 images used for ImageIO coverage of 8/16-bit and gray (with/without alpha):
+
+| File | Notes |
+|---|---|
+| `gray8.jxl` | 8-bit grayscale |
+| `gray16.jxl` | 16-bit grayscale |
+| `graya8.jxl` | 8-bit gray + alpha |
+| `rgb16.jxl` | 16-bit RGB |
+
+## JPEG XL conformance suite
+
 The following sample files come from the JPEG XL conformance test suite (https://github.com/libjxl/conformance), copyright the JPEG XL Project Authors, and are distributed under the BSD 3-Clause license below. According to the conformance suite, the source images of these test cases are licensed CC0.
 
 | File | Conformance test case |
