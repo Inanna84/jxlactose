@@ -20,6 +20,7 @@ import java.util.stream.Stream;
 import java.util.zip.InflaterInputStream;
 
 import com.inanna.jxlactose.color.ColorFlags;
+import com.inanna.jxlactose.io.ICCProfileSynthesizer;
 import com.inanna.jxlactose.io.InvalidBitstreamException;
 import com.inanna.jxlactose.io.LogLevel;
 import com.inanna.jxlactose.io.NpyWriter;
@@ -56,10 +57,15 @@ public class JXLactose
         }
     }
 
+    private static boolean isPngHdr(JXLImage image, CliOptions options)
+    {
+        return options.hdr == CliOptions.HDR_AUTO ? image.isHDR() : options.hdr == CliOptions.HDR_ON;
+    }
+
     private static void writePNG(String outputFilename, JXLImage image, CliOptions options)
         throws IOException
     {
-        boolean hdr = options.hdr == CliOptions.HDR_AUTO ? image.isHDR() : options.hdr == CliOptions.HDR_ON;
+        boolean hdr = isPngHdr(image, options);
         int bitDepth = hdr ? 16 : options.outputDepth;
         PNGWriter writer = new PNGWriter(image, bitDepth, options.outputCompression, hdr, options.peakDetect);
         writer.setWriteSrgbIcc(options.forceSrgbIcc);
@@ -73,21 +79,66 @@ public class JXLactose
         writeImage(writer::write, outputFilename);
     }
 
-    /**
-     * Conformance runners call lcms2 on {@code --icc_out}; an empty profile segfaults the
-     * ctypes binding. Fall back to a bundled sRGB (or gray) ICC when the image has none.
+    /*
+     * The ICC profile for --icc_out and --orig_icc_out must describe the samples of the written
+     * output. It is never empty: conformance runners call lcms2 on --icc_out, and an empty profile
+     * segfaults the ctypes binding.
      */
-    private static byte[] resolveIccProfile(JXLImage image)
+
+    /**
+     * NPY output: the samples are in the image's tagged color encoding (see
+     * {@link NpyWriter#prepareFrame(JXLImage)}). That is the embedded profile if there is one, else
+     * the profile libjxl synthesizes for the encoding, which conformance runners also compare
+     * against {@code original.icc}. If the encoding has no synthesized profile: the bundled sRGB (or
+     * gray) profile.
+     */
+    private static byte[] npyIccProfile(JXLImage image)
         throws IOException
     {
-        if (image != null && image.hasICCProfile()) {
+        if (image.hasICCProfile()) {
             return image.getICCProfile();
         }
-        boolean gray = image != null && image.getColorEncoding() == ColorFlags.CE_GRAY;
-        String resource = gray ? "/bt709-d65-srgb-gray.icc.zz" : "/bt709-d65-srgb.icc.zz";
+        byte[] synthesized = ICCProfileSynthesizer.forTaggedEncoding(image);
+        return synthesized != null ? synthesized : bundledIccProfile(image);
+    }
+
+    /**
+     * PNG output: the profile {@link PNGWriter} describes the PNG with. That is the embedded profile
+     * if there is one; else the image is converted to BT.2100 PQ for HDR output, and to sRGB
+     * otherwise.
+     */
+    private static byte[] pngIccProfile(JXLImage image, CliOptions options)
+        throws IOException
+    {
+        if (image.hasICCProfile()) {
+            return image.getICCProfile();
+        }
+        return isPngHdr(image, options) ? readBundledIcc("/bt2020-d65-pq.icc.zz") : bundledIccProfile(image);
+    }
+
+    /**
+     * PFM output: the embedded profile, else the bundled sRGB (or gray) profile. PFM samples are
+     * written unconverted, so without an embedded profile this describes them only for sRGB images.
+     */
+    private static byte[] pfmIccProfile(JXLImage image)
+        throws IOException
+    {
+        return image.hasICCProfile() ? image.getICCProfile() : bundledIccProfile(image);
+    }
+
+    private static byte[] bundledIccProfile(JXLImage image)
+        throws IOException
+    {
+        boolean gray = image.getColorEncoding() == ColorFlags.CE_GRAY;
+        return readBundledIcc(gray ? "/bt709-d65-srgb-gray.icc.zz" : "/bt709-d65-srgb.icc.zz");
+    }
+
+    private static byte[] readBundledIcc(String resource)
+        throws IOException
+    {
         try (InputStream in = JXLactose.class.getResourceAsStream(resource)) {
             if (in == null) {
-                return new byte[0];
+                throw new IOException("Missing bundled ICC profile " + resource);
             }
             try (InflaterInputStream zin = new InflaterInputStream(in);
                 ByteArrayOutputStream bout = new ByteArrayOutputStream()) {
@@ -101,10 +152,9 @@ public class JXLactose
         }
     }
 
-    private static void writeSideOutputs(CliOptions options, JXLImage lastImage, int frameCount)
+    private static void writeSideOutputs(CliOptions options, byte[] icc, int frameCount)
         throws IOException
     {
-        byte[] icc = resolveIccProfile(lastImage);
         if (options.iccOut != null) {
             Files.write(Paths.get(options.iccOut), icc);
         }
@@ -505,14 +555,17 @@ public class JXLactose
             }
             if (options.output != null) {
                 try {
+                    byte[] icc;
                     if (options.outputFormat == CliOptions.OUTPUT_PFM) {
                         System.err.println("Decoded to pixels, writing PFM output.");
                         writePFM(options.output, image, options);
-                    } else if (options.outputFormat == CliOptions.OUTPUT_PNG) {
+                        icc = pfmIccProfile(image);
+                    } else {
                         System.err.println("Decoded to pixels, writing PNG output.");
                         writePNG(options.output, image, options);
+                        icc = pngIccProfile(image, options);
                     }
-                    writeSideOutputs(options, image, 1);
+                    writeSideOutputs(options, icc, 1);
                 } catch (IOException ioe) {
                     handleWriteError(options, ioe);
                 }
@@ -556,7 +609,7 @@ public class JXLactose
             System.err.format("Decoded %d frame(s), writing NPY output.%n",
                 Integer.valueOf(npy.getFrameCount()));
             writeImage(npy::write, options.output);
-            writeSideOutputs(options, last, npy.getFrameCount());
+            writeSideOutputs(options, npyIccProfile(last), npy.getFrameCount());
         } catch (IOException ioe) {
             handleWriteError(options, ioe);
         }

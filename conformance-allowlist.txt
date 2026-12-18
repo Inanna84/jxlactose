@@ -1,12 +1,5 @@
 # Known main_level5 --lax failures with the native NPY CLI on current main.
 # Remove entries as decoder/CLI fixes land; the gate prints a NOTE for entries that now pass.
 #
-# Both remaining misses are CLI side-output problems, not decoder bugs: the files signal
-# their color space as an enum (no embedded ICC), and --icc_out writes the bundled sRGB
-# fallback profile instead of one matching the tagged encoding. conformance.py then
-# reinterprets correctly decoded pixels through the wrong profile.
-#
-# bike_5      — tagged BT.709 transfer (decoder fixes #18/#19 are merged)
-# lz77_flower — tagged gamma 0.4545
-bike_5
-lz77_flower
+# Empty: every main_level5 testcase passes in lax mode. Add a testcase here (one id per line)
+# only for a known failure that is tracked by an issue.
