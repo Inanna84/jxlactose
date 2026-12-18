@@ -50,11 +50,11 @@ The ImageIO SPI / `ImageReader` layout was adapted from earlier pure-Java JXL Im
 | Lossless (Modular) / lossy (VarDCT) | ✔ | Via `jxlactose-lib`. |
 | Size and image types without full decode | ✔ | Uses `JXLDecoder.readHeader()`. |
 | Alpha channel | ✔ | Premultiplied alpha is converted to straight alpha before packing. |
-| Output as sRGB 8-bit packed | ✔ | `TYPE_INT_RGB` / `TYPE_INT_ARGB` via `DecodeToBufferedImage`. |
-| Grayscale | ◐ | Expanded to RGB (`fillColor()`), not `TYPE_BYTE_GRAY`. |
+| Output as sRGB interleaved | ✔ | ≤8 bit → `TYPE_BYTE` interleaved (BGR/ABGR); gray → `CS_GRAY`. |
+| Grayscale | ✔ | `CS_GRAY` / gray+alpha with sRGB transfer; not expanded to RGB. |
 | Embedded ICC profile | ✘ | Ignored; colors are converted to sRGB. |
-| 9–16 bit / float samples | ◐ | Decoded by the lib, then packed to 8-bit sRGB. |
-| HDR (PQ, HLG) | ◐ | Tone-mapped to SDR sRGB by the lib transform, then 8-bit packed. |
+| 9–16 bit / float samples | ✔ | Packed as `TYPE_USHORT` (all bands 16-bit) when any channel needs &gt;8 bits. |
+| HDR (PQ, HLG) | ◐ | Tone-mapped to SDR sRGB by the lib transform, then 16-bit packed. |
 | Source region / subsampling / bands | ✘ | `ImageReadParam` is ignored for now. |
 | Progress listener / abort | ◐ | Decode is one step; progress only around the final pack. |
 | Image / stream metadata | ✘ | `getImageMetadata` / `getStreamMetadata` return `null`. |
@@ -73,7 +73,7 @@ The ImageIO SPI / `ImageReader` layout was adapted from earlier pure-Java JXL Im
 
 ## Planned follow-ups (#28)
 
-- 8/16-bit interleaved types, gray without RGB expansion, usable ICC color spaces
+- Usable ICC color spaces (samples kept in the embedded profile when possible)
 - Honor `ImageReadParam` (region, subsampling, destination) on a cached decode
 - Stream adapter instead of full `byte[]` buffering
 - Standard metadata; Exif/XMP from container boxes

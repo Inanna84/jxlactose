@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.color.ColorSpace;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBuffer;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -85,12 +87,17 @@ class JXLImageReaderIT
             try {
                 assertEquals(128, reader.getWidth(0));
                 assertEquals(128, reader.getHeight(0));
+                ImageTypeSpecifier raw = reader.getRawImageType(0);
                 Iterator<ImageTypeSpecifier> types = reader.getImageTypes(0);
                 assertNotNull(types);
                 assertTrue(types.hasNext());
+                assertEquals(raw, types.next());
+                assertFalse(types.hasNext());
                 BufferedImage image = reader.read(0);
                 assertEquals(128, image.getWidth());
                 assertEquals(128, image.getHeight());
+                assertEquals(raw.getBufferedImageType(), image.getType());
+                assertEquals(DataBuffer.TYPE_BYTE, image.getSampleModel().getDataType());
             } finally {
                 reader.dispose();
             }
@@ -110,8 +117,8 @@ class JXLImageReaderIT
                 assertNotNull(first);
                 assertEquals(128, first.getWidth());
                 assertEquals(128, first.getHeight());
-                assertTrue(first.getType() == BufferedImage.TYPE_INT_RGB
-                    || first.getType() == BufferedImage.TYPE_INT_ARGB);
+                assertEquals(DataBuffer.TYPE_BYTE, first.getSampleModel().getDataType());
+                assertEquals(3, first.getSampleModel().getNumBands());
 
                 BufferedImage second = reader.read(0);
                 assertEquals(first.getWidth(), second.getWidth());
@@ -193,7 +200,7 @@ class JXLImageReaderIT
     }
 
     @Test
-    void readsRgbWithAlphaAsArgb()
+    void readsRgbWithAlphaAsInterleavedUShort()
         throws IOException
     {
         try (InputStream in = sample("float32-alpha-vardct.jxl");
@@ -203,13 +210,17 @@ class JXLImageReaderIT
             try {
                 assertEquals(64, reader.getWidth(0));
                 assertEquals(48, reader.getHeight(0));
+                ImageTypeSpecifier raw = reader.getRawImageType(0);
                 BufferedImage image = reader.read(0);
-                assertEquals(BufferedImage.TYPE_INT_ARGB, image.getType());
+                assertEquals(DataBuffer.TYPE_USHORT, image.getSampleModel().getDataType());
+                assertEquals(4, image.getSampleModel().getNumBands());
+                assertEquals(raw.getBufferedImageType(), image.getType());
                 assertEquals(64, image.getWidth());
                 assertEquals(48, image.getHeight());
                 // Sample has a horizontal alpha ramp; left edge should be (near) transparent.
-                int alphaLeft = (image.getRGB(0, 24) >>> 24) & 0xFF;
-                int alphaRight = (image.getRGB(63, 24) >>> 24) & 0xFF;
+                int alphaBand = image.getColorModel().getNumColorComponents();
+                int alphaLeft = image.getRaster().getSample(0, 24, alphaBand);
+                int alphaRight = image.getRaster().getSample(63, 24, alphaBand);
                 assertTrue(alphaLeft < alphaRight, "alpha ramp left < right");
             } finally {
                 reader.dispose();
@@ -218,7 +229,7 @@ class JXLImageReaderIT
     }
 
     @Test
-    void readsGrayExpandedToRgbWithAlpha()
+    void readsGrayWithAlphaWithoutRgbExpansion()
         throws IOException
     {
         try (InputStream in = sample("float32-alpha-vardct-gray.jxl");
@@ -229,14 +240,96 @@ class JXLImageReaderIT
                 assertEquals(64, reader.getWidth(0));
                 assertEquals(48, reader.getHeight(0));
                 BufferedImage image = reader.read(0);
-                // Grayscale is expanded via fillColor(); alpha keeps ARGB.
-                assertEquals(BufferedImage.TYPE_INT_ARGB, image.getType());
-                int rgb = image.getRGB(32, 24);
-                int r = (rgb >> 16) & 0xFF;
-                int g = (rgb >> 8) & 0xFF;
-                int b = rgb & 0xFF;
-                assertEquals(r, g, "gray expanded: R == G");
-                assertEquals(g, b, "gray expanded: G == B");
+                assertEquals(ColorSpace.TYPE_GRAY, image.getColorModel().getColorSpace().getType());
+                assertEquals(2, image.getSampleModel().getNumBands());
+                assertEquals(DataBuffer.TYPE_USHORT, image.getSampleModel().getDataType());
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
+
+    @Test
+    void readsGray8AsByteGray()
+        throws IOException
+    {
+        try (InputStream in = sample("gray8.jxl");
+            ImageInputStream iis = ImageIO.createImageInputStream(in)) {
+            assertNotNull(iis);
+            ImageReader reader = firstJxlReader(iis);
+            try {
+                ImageTypeSpecifier raw = reader.getRawImageType(0);
+                BufferedImage image = reader.read(0);
+                assertEquals(64, image.getWidth());
+                assertEquals(48, image.getHeight());
+                assertEquals(DataBuffer.TYPE_BYTE, image.getSampleModel().getDataType());
+                assertEquals(1, image.getSampleModel().getNumBands());
+                assertEquals(ColorSpace.TYPE_GRAY, image.getColorModel().getColorSpace().getType());
+                assertEquals(raw.getBufferedImageType(), image.getType());
+                assertTrue(image.getType() == BufferedImage.TYPE_BYTE_GRAY
+                    || image.getColorModel().getColorSpace().getType() == ColorSpace.TYPE_GRAY);
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
+
+    @Test
+    void readsGray16AsUShort()
+        throws IOException
+    {
+        try (InputStream in = sample("gray16.jxl");
+            ImageInputStream iis = ImageIO.createImageInputStream(in)) {
+            assertNotNull(iis);
+            ImageReader reader = firstJxlReader(iis);
+            try {
+                BufferedImage image = reader.read(0);
+                assertEquals(64, image.getWidth());
+                assertEquals(48, image.getHeight());
+                assertEquals(DataBuffer.TYPE_USHORT, image.getSampleModel().getDataType());
+                assertEquals(1, image.getSampleModel().getNumBands());
+                assertEquals(ColorSpace.TYPE_GRAY, image.getColorModel().getColorSpace().getType());
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
+
+    @Test
+    void readsRgb16AsUShort()
+        throws IOException
+    {
+        try (InputStream in = sample("rgb16.jxl");
+            ImageInputStream iis = ImageIO.createImageInputStream(in)) {
+            assertNotNull(iis);
+            ImageReader reader = firstJxlReader(iis);
+            try {
+                BufferedImage image = reader.read(0);
+                assertEquals(64, image.getWidth());
+                assertEquals(48, image.getHeight());
+                assertEquals(DataBuffer.TYPE_USHORT, image.getSampleModel().getDataType());
+                assertEquals(3, image.getSampleModel().getNumBands());
+                assertEquals(ColorSpace.TYPE_RGB, image.getColorModel().getColorSpace().getType());
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
+
+    @Test
+    void readsFloatSamplesAsUShort()
+        throws IOException
+    {
+        try (InputStream in = sample("float16-lossless.jxl");
+            ImageInputStream iis = ImageIO.createImageInputStream(in)) {
+            assertNotNull(iis);
+            ImageReader reader = firstJxlReader(iis);
+            try {
+                BufferedImage image = reader.read(0);
+                assertEquals(8, image.getWidth());
+                assertEquals(2, image.getHeight());
+                assertEquals(DataBuffer.TYPE_USHORT, image.getSampleModel().getDataType());
+                assertEquals(3, image.getSampleModel().getNumBands());
             } finally {
                 reader.dispose();
             }

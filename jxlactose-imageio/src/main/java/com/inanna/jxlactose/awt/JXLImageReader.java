@@ -4,9 +4,8 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
-import java.util.List;
 
 import javax.imageio.IIOException;
 import javax.imageio.ImageReadParam;
@@ -87,17 +86,19 @@ public class JXLImageReader
     }
 
     @Override
-    public Iterator<ImageTypeSpecifier> getImageTypes(int imageIndex)
+    public ImageTypeSpecifier getRawImageType(int imageIndex)
         throws IOException
     {
         this.checkImageIndex(imageIndex);
         this.ensureHeader();
-        List<ImageTypeSpecifier> types = new ArrayList<ImageTypeSpecifier>(2);
-        types.add(ImageTypeSpecifier.createFromBufferedImageType(BufferedImage.TYPE_INT_ARGB));
-        if (!this.header.hasAlpha()) {
-            types.add(ImageTypeSpecifier.createFromBufferedImageType(BufferedImage.TYPE_INT_RGB));
-        }
-        return types.iterator();
+        return DecodeToBufferedImage.createImageType(this.header);
+    }
+
+    @Override
+    public Iterator<ImageTypeSpecifier> getImageTypes(int imageIndex)
+        throws IOException
+    {
+        return Collections.singletonList(this.getRawImageType(imageIndex)).iterator();
     }
 
     @Override
@@ -136,7 +137,8 @@ public class JXLImageReader
         this.width = image.getWidth();
         this.height = image.getHeight();
         this.processImageStarted(imageIndex);
-        BufferedImage out = decodeViaLib(() -> DecodeToBufferedImage.toBufferedImage(image));
+        ImageTypeSpecifier type = DecodeToBufferedImage.createImageType(this.header);
+        BufferedImage out = decodeViaLib(() -> DecodeToBufferedImage.toBufferedImage(image, type));
         this.processImageComplete();
         return out;
     }
