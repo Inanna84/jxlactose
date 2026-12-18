@@ -9,6 +9,7 @@ import com.inanna.jxlactose.frame.modular.ModularStream;
 import com.inanna.jxlactose.frame.vardct.HFMetadata;
 import com.inanna.jxlactose.frame.vardct.LFCoefficients;
 import com.inanna.jxlactose.io.Bitreader;
+import com.inanna.jxlactose.io.LogLevel;
 import com.inanna.jxlactose.io.Loggers;
 import com.inanna.jxlactose.util.Dimension;
 import com.inanna.jxlactose.util.ImageBuffer;
@@ -42,7 +43,7 @@ public class LFGroup
         try {
             this.modularLFGroup.decodeChannels(reader);
         } catch (IOException ioe) {
-            this.frame.getLoggers().log(Loggers.LOG_VERBOSE, "Error in LF Group: %d", this.lfGroupID);
+            this.frame.getLoggers().log(LogLevel.VERBOSE, "Error in LF Group: %d", this.lfGroupID);
             throw ioe;
         }
 

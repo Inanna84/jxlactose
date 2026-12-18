@@ -2,7 +2,7 @@
 
 Guidance for AI coding agents working in this repository. Contributing docs: [CONTRIBUTING.md](CONTRIBUTING.md). User-facing overview: [README.md](README.md).
 
-Pure-Java JPEG XL decoder (WIP). Parent `com.inanna:jxlactose:0.1.0-SNAPSHOT` (pom). Modules: `jxlactose-lib` (decoder), `jxlactose-imageio` (ImageIO plugin), `jxlactose-cli` (CLI + PNG/PFM/NPY). Zero runtime deps. MIT.
+Pure-Java JPEG XL decoder (WIP). Parent `com.inanna:jxlactose:0.1.0-SNAPSHOT` (pom). Modules: `jxlactose-lib` (decoder), `jxlactose-imageio` (ImageIO plugin), `jxlactose-cli` (CLI + PNG/PFM/NPY). No required runtime deps (`slf4j-api` optional for `Slf4jLoggers`). MIT.
 
 ## Toolchain
 
@@ -37,7 +37,8 @@ Jitpack: `mvn clean install -DskipTests` (openjdk21 so Multi-Release `module-inf
 
 - `jxlactose-lib/.../com/inanna/jxlactose/` — `JXLDecoder` → `JXLImage`; packages `bundle`, `color`, `entropy`, `frame`, bitstream `io`, `util`
 - `jxlactose-imageio/.../com/inanna/jxlactose/awt/` — `JXLImageReader` / `JXLImageReaderSpi`, `DecodeToBufferedImage`
-- Options split: `JXLOptions` (lib, decoder: verbosity / parseOnly / renderVarblocks / norenderSpotColors) vs `CliOptions` (cli, paths + PNG/PFM/NPY + conformance side outputs)
+- Options split: `JXLOptions` (lib, decoder: `LogLevel` verbosity / parseOnly / renderVarblocks / norenderSpotColors) vs `CliOptions` (cli, paths + PNG/PFM/NPY + conformance side outputs)
+- Logging: `Loggers` interface; defaults via `Loggers.preferSlf4j` (SLF4J if present, else stderr / ImageIO `noop`); inject via `JXLDecoder` / `JXLCodestreamDecoder` `readHeader`/`decode` overloads
 - `jxlactose-cli/` — `JXLactose` (main), `io.PNGWriter`, `io.PFMWriter`, `io.NpyWriter`
 - ICC (CLI classpath root): `jxlactose-cli/src/main/resources/{bt2020-d65-pq,bt709-d65-srgb}.icc.zz` via `PNGWriter.class.getResourceAsStream("/….icc.zz")`
 - CLI uber-jar via `maven-shade-plugin` (embeds Multi-Release `jxlactose-lib`)

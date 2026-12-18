@@ -12,6 +12,7 @@ import com.inanna.jxlactose.entropy.EntropyStream;
 import com.inanna.jxlactose.frame.Frame;
 import com.inanna.jxlactose.io.Bitreader;
 import com.inanna.jxlactose.io.InvalidBitstreamException;
+import com.inanna.jxlactose.io.LogLevel;
 import com.inanna.jxlactose.io.Loggers;
 import com.inanna.jxlactose.util.Dimension;
 
@@ -101,7 +102,7 @@ public class ModularStream
             this.channels.addAll(Arrays.asList(channelArray));
         }
 
-        this.loggers.log(Loggers.LOG_TRACE, "Transforms: %s", (Object)this.transforms);
+        this.loggers.log(LogLevel.TRACE, "Transforms: %s", (Object)this.transforms);
         for (int i = 0; i < nbTransforms; i++) {
             if (this.transforms[i].tr == TransformInfo.PALETTE) {
                 if (this.transforms[i].beginC < this.nbMetaChannels) {
@@ -188,14 +189,14 @@ public class ModularStream
         }
         if (!useGlobalTree) {
             this.tree = MATree.readTree(this.loggers, reader);
-            this.loggers.log(Loggers.LOG_TRACE, "tree: %s", this.tree);
+            this.loggers.log(LogLevel.TRACE, "tree: %s", this.tree);
         } else {
             this.tree = frame.getGlobalTree();
         }
         this.stream = new EntropyStream(this.tree.getStream());
 
         this.distMultiplier = this.channels.stream().mapToInt(c -> c.size.width).reduce(0, Math::max);
-        this.loggers.log(Loggers.LOG_TRACE, "channels: %s", this.channels);
+        this.loggers.log(LogLevel.TRACE, "channels: %s", this.channels);
     }
 
     public void decodeChannels(Bitreader reader)

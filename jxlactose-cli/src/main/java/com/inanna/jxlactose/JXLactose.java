@@ -21,7 +21,7 @@ import java.util.zip.InflaterInputStream;
 
 import com.inanna.jxlactose.color.ColorFlags;
 import com.inanna.jxlactose.io.InvalidBitstreamException;
-import com.inanna.jxlactose.io.Loggers;
+import com.inanna.jxlactose.io.LogLevel;
 import com.inanna.jxlactose.io.NpyWriter;
 import com.inanna.jxlactose.io.PFMWriter;
 import com.inanna.jxlactose.io.PNGWriter;
@@ -318,13 +318,13 @@ public class JXLactose
 
             case "info":
                 if (arrayContains(valueL, "", "info", "yes", "true")) {
-                    options.decoder.verbosity = Loggers.LOG_INFO;
+                    options.decoder.verbosity = LogLevel.INFO;
                 } else if (arrayContains(valueL, "no", "false")) {
-                    options.decoder.verbosity = Loggers.LOG_BASE;
+                    options.decoder.verbosity = LogLevel.BASE;
                 } else if (arrayContains(valueL, "v", "verbose")) {
-                    options.decoder.verbosity = Loggers.LOG_VERBOSE;
+                    options.decoder.verbosity = LogLevel.VERBOSE;
                 } else if (valueL.equals("trace")) {
-                    options.decoder.verbosity = Loggers.LOG_TRACE;
+                    options.decoder.verbosity = LogLevel.TRACE;
                 } else {
                     System.err.format("jxlactose: Unknown --info flag: %s%n", value);
                     System.exit(1);
@@ -334,9 +334,9 @@ public class JXLactose
             case "v":
             case "verbose":
                 if (arrayContains(valueL, "", "yes", "true", "v", "verbose")) {
-                    options.decoder.verbosity = Loggers.LOG_VERBOSE;
+                    options.decoder.verbosity = LogLevel.VERBOSE;
                 } else if (arrayContains(valueL, "no", "false")) {
-                    options.decoder.verbosity = Loggers.LOG_BASE;
+                    options.decoder.verbosity = LogLevel.BASE;
                 } else {
                     System.err.format("jxlactose: Unknown --verbose flag: %s%n", value);
                     System.exit(1);
@@ -429,8 +429,8 @@ public class JXLactose
             System.exit(1);
         }
 
-        if (options.decoder.verbosity < Loggers.LOG_VERBOSE && options.decoder.parseOnly) {
-            options.decoder.verbosity = Loggers.LOG_VERBOSE;
+        if (options.decoder.verbosity.threshold() < LogLevel.VERBOSE.threshold() && options.decoder.parseOnly) {
+            options.decoder.verbosity = LogLevel.VERBOSE;
         }
 
         options.decoder.input = options.input.equals("-") ? null : options.input;

@@ -5,6 +5,7 @@ import java.io.IOException;
 import com.inanna.jxlactose.entropy.EntropyStream;
 import com.inanna.jxlactose.io.Bitreader;
 import com.inanna.jxlactose.io.InvalidBitstreamException;
+import com.inanna.jxlactose.io.LogLevel;
 import com.inanna.jxlactose.io.Loggers;
 import com.inanna.jxlactose.util.MathHelper;
 
@@ -59,6 +60,6 @@ public class HFBlockContext
         }
         this.clusterMap = new int[bSize];
         this.numClusters = EntropyStream.readClusterMap(loggers, reader, this.clusterMap, 16);
-        loggers.log(Loggers.LOG_TRACE, "HFBlockContext Cluster Map: %s", this.clusterMap);
+        loggers.log(LogLevel.TRACE, "HFBlockContext Cluster Map: %s", this.clusterMap);
     }
 }

@@ -30,6 +30,7 @@ import com.inanna.jxlactose.frame.vardct.LFCoefficients;
 import com.inanna.jxlactose.frame.vardct.TransformType;
 import com.inanna.jxlactose.io.Bitreader;
 import com.inanna.jxlactose.io.InvalidBitstreamException;
+import com.inanna.jxlactose.io.LogLevel;
 import com.inanna.jxlactose.io.Loggers;
 import com.inanna.jxlactose.util.Dimension;
 import com.inanna.jxlactose.util.ImageBuffer;
@@ -176,9 +177,9 @@ public class Frame
             this.tocPermutation = null;
         }
 
-        this.loggers.log(Loggers.LOG_TRACE, "Permuted TOC: %b", this.permutedTOC);
+        this.loggers.log(LogLevel.TRACE, "Permuted TOC: %b", this.permutedTOC);
         if (this.permutedTOC) {
-            this.loggers.log(Loggers.LOG_TRACE, "TOC Permutation: %s", this.tocPermutation);
+            this.loggers.log(LogLevel.TRACE, "TOC Permutation: %s", this.tocPermutation);
         }
 
         this.globalReader.zeroPadToByte();
@@ -189,7 +190,7 @@ public class Frame
             this.tocLengths[i] = this.globalReader.readU32(0, 10, 1024, 14, 17408, 22, 4211712, 30);
         }
 
-        this.loggers.log(Loggers.LOG_TRACE, "TOC Lengths: %s", this.tocLengths);
+        this.loggers.log(LogLevel.TRACE, "TOC Lengths: %s", this.tocLengths);
         this.globalReader.zeroPadToByte();
     }
 
@@ -1103,18 +1104,18 @@ public class Frame
 
     public void printDebugInfo()
     {
-        this.loggers.log(Loggers.LOG_VERBOSE, "Frame Info:");
-        this.loggers.log(Loggers.LOG_VERBOSE, "    Encoding: %s",
+        this.loggers.log(LogLevel.VERBOSE, "Frame Info:");
+        this.loggers.log(LogLevel.VERBOSE, "    Encoding: %s",
             this.header.encoding == FrameFlags.VARDCT ? "VarDCT" : "Modular");
         String type = this.header.type == FrameFlags.REGULAR_FRAME ? "Regular"
             : this.header.type == FrameFlags.LF_FRAME ? "LF Frame"
                 : this.header.type == FrameFlags.REFERENCE_ONLY ? "Reference Only"
                     : this.header.type == FrameFlags.SKIP_PROGRESSIVE ? "Skip Progressive"
                         : "????";
-        this.loggers.log(Loggers.LOG_VERBOSE, "    Type: %s", type);
-        this.loggers.log(Loggers.LOG_VERBOSE, "    Size: %dx%d", this.bounds.size.width, this.bounds.size.height);
-        this.loggers.log(Loggers.LOG_VERBOSE, "    Origin: (%d, %d)", this.bounds.origin.x, this.bounds.origin.y);
-        this.loggers.log(Loggers.LOG_VERBOSE, "    YCbCr: %b", this.header.doYCbCr);
+        this.loggers.log(LogLevel.VERBOSE, "    Type: %s", type);
+        this.loggers.log(LogLevel.VERBOSE, "    Size: %dx%d", this.bounds.size.width, this.bounds.size.height);
+        this.loggers.log(LogLevel.VERBOSE, "    Origin: (%d, %d)", this.bounds.origin.x, this.bounds.origin.y);
+        this.loggers.log(LogLevel.VERBOSE, "    YCbCr: %b", this.header.doYCbCr);
     }
 
     public Loggers getLoggers()

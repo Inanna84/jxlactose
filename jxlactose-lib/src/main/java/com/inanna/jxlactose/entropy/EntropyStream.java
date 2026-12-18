@@ -5,6 +5,7 @@ import java.util.Arrays;
 
 import com.inanna.jxlactose.io.Bitreader;
 import com.inanna.jxlactose.io.InvalidBitstreamException;
+import com.inanna.jxlactose.io.LogLevel;
 import com.inanna.jxlactose.io.Loggers;
 
 public class EntropyStream
@@ -142,7 +143,7 @@ public class EntropyStream
         int numClusters = readClusterMap(loggers, reader, this.clusterMap, numDists);
         this.dists = new SymbolDistribution[numClusters];
 
-        loggers.log(Loggers.LOG_TRACE, "clusters: %d", numClusters);
+        loggers.log(LogLevel.TRACE, "clusters: %d", numClusters);
 
         boolean prefixCodes = reader.readBool();
         this.logAlphabetSize = prefixCodes ? 15 : 5 + reader.readBits(2);
@@ -152,7 +153,7 @@ public class EntropyStream
             configs[i] = new HybridIntegerConfig(reader, this.logAlphabetSize);
         }
 
-        loggers.log(Loggers.LOG_TRACE, "Configs: %s", (Object)configs);
+        loggers.log(LogLevel.TRACE, "Configs: %s", (Object)configs);
 
         if (prefixCodes) {
             int[] alphabetSizes = new int[this.dists.length];
@@ -221,9 +222,9 @@ public class EntropyStream
         try {
             token = dist.readSymbol(reader, this.ansState);
         } catch (IOException ioe) {
-            this.loggers.log(Loggers.LOG_TRACE, "context, dist: %d, %d", context, this.clusterMap[context]);
-            this.loggers.log(Loggers.LOG_TRACE, "Symbol count: %d", this.symbolCount);
-            this.loggers.log(Loggers.LOG_TRACE, "Entropy Stream: %s", this);
+            this.loggers.log(LogLevel.TRACE, "context, dist: %d, %d", context, this.clusterMap[context]);
+            this.loggers.log(LogLevel.TRACE, "Symbol count: %d", this.symbolCount);
+            this.loggers.log(LogLevel.TRACE, "Entropy Stream: %s", this);
             throw ioe;
         }
         if (this.usesLZ77 && token >= this.lz77MinSymbol) {
@@ -256,9 +257,9 @@ public class EntropyStream
         try {
             hybridInt = this.readHybridInteger(reader, dist.config, token);
         } catch (IOException ioe) {
-            this.loggers.log(Loggers.LOG_TRACE, "context, dist: %d, %d", context, this.clusterMap[context]);
-            this.loggers.log(Loggers.LOG_TRACE, "Symbol count: %d", this.symbolCount);
-            this.loggers.log(Loggers.LOG_TRACE, "Entropy Stream: %s", this);
+            this.loggers.log(LogLevel.TRACE, "context, dist: %d, %d", context, this.clusterMap[context]);
+            this.loggers.log(LogLevel.TRACE, "Symbol count: %d", this.symbolCount);
+            this.loggers.log(LogLevel.TRACE, "Entropy Stream: %s", this);
             throw ioe;
         }
         if (this.usesLZ77) {

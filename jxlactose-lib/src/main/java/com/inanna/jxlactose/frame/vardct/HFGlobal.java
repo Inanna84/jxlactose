@@ -9,6 +9,7 @@ import com.inanna.jxlactose.frame.modular.ModularChannel;
 import com.inanna.jxlactose.frame.modular.ModularStream;
 import com.inanna.jxlactose.io.Bitreader;
 import com.inanna.jxlactose.io.InvalidBitstreamException;
+import com.inanna.jxlactose.io.LogLevel;
 import com.inanna.jxlactose.io.Loggers;
 import com.inanna.jxlactose.util.MathHelper;
 
@@ -207,10 +208,10 @@ public class HFGlobal
         boolean quantAllDefault = reader.readBool();
         Loggers loggers = frame.getLoggers();
         if (quantAllDefault) {
-            loggers.log(Loggers.LOG_TRACE, "Using default params.");
+            loggers.log(LogLevel.TRACE, "Using default params.");
             this.params = defaultParams;
         } else {
-            loggers.log(Loggers.LOG_TRACE, "Using individual params.");
+            loggers.log(LogLevel.TRACE, "Using individual params.");
             this.params = new DCTParams[17];
             for (int i = 0; i < 17; i++) {
                 this.setupDCTParam(reader, frame, i);
@@ -231,7 +232,7 @@ public class HFGlobal
     {
         int encodingMode = reader.readBits(3);
         Loggers loggers = frame.getLoggers();
-        loggers.log(Loggers.LOG_TRACE, "Parameter %d, encoded as %d", index, encodingMode);
+        loggers.log(LogLevel.TRACE, "Parameter %d, encoded as %d", index, encodingMode);
         TransformType.validateIndex(index, encodingMode);
         float[][] m;
         switch (encodingMode) {
@@ -275,7 +276,7 @@ public class HFGlobal
 
             case TransformType.MODE_RAW:
                 float den = reader.readF16();
-                loggers.log(Loggers.LOG_TRACE, "Raw denominator: %f, reciprocol %f", den, 1.0D / den);
+                loggers.log(LogLevel.TRACE, "Raw denominator: %f, reciprocol %f", den, 1.0D / den);
                 // SPEC: do not zero pad to byte here
                 TransformType tt = Stream.of(TransformType.values())
                     .filter(t -> t.parameterIndex == index && !t.isVertical()).findFirst().get();
@@ -294,7 +295,7 @@ public class HFGlobal
                         }
                     }
                 }
-                loggers.log(Loggers.LOG_TRACE, "weights: %s", (Object)m);
+                loggers.log(LogLevel.TRACE, "weights: %s", (Object)m);
                 this.params[index] = new DCTParams(null, m, encodingMode, den);
                 break;
 

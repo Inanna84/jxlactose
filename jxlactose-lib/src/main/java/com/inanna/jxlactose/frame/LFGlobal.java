@@ -12,6 +12,7 @@ import com.inanna.jxlactose.frame.vardct.HFBlockContext;
 import com.inanna.jxlactose.frame.vardct.LFChannelCorrelation;
 import com.inanna.jxlactose.io.Bitreader;
 import com.inanna.jxlactose.io.InvalidBitstreamException;
+import com.inanna.jxlactose.io.LogLevel;
 import com.inanna.jxlactose.io.Loggers;
 
 public class LFGlobal
@@ -88,15 +89,15 @@ public class LFGlobal
             this.lfChanCorr = new LFChannelCorrelation();
         }
 
-        loggers.log(Loggers.LOG_TRACE, "globalScale: %d", this.globalScale);
-        loggers.log(Loggers.LOG_TRACE, "quantLF: %d", this.quantLF);
-        loggers.log(Loggers.LOG_TRACE, "lfChannelCorrelation: %s", this.lfChanCorr);
-        loggers.log(Loggers.LOG_TRACE, "scaledDequant: %s", this.scaledDequant);
+        loggers.log(LogLevel.TRACE, "globalScale: %d", this.globalScale);
+        loggers.log(LogLevel.TRACE, "quantLF: %d", this.quantLF);
+        loggers.log(LogLevel.TRACE, "lfChannelCorrelation: %s", this.lfChanCorr);
+        loggers.log(LogLevel.TRACE, "scaledDequant: %s", this.scaledDequant);
 
         boolean hasGlobalTree = reader.readBool();
         MATree globalTree = hasGlobalTree ? MATree.readTree(parent.getLoggers(), reader) : null;
         this.frame.setGlobalTree(globalTree);
-        loggers.log(Loggers.LOG_TRACE, "global tree: %s", globalTree);
+        loggers.log(LogLevel.TRACE, "global tree: %s", globalTree);
         int subModularChannelCount = extra;
         int ecStart = 0;
         if (header.encoding == FrameFlags.MODULAR) {

@@ -1,6 +1,6 @@
 package com.inanna.jxlactose;
 
-import com.inanna.jxlactose.io.Loggers;
+import com.inanna.jxlactose.io.LogLevel;
 
 /**
  * Decoder-side options for {@link JXLDecoder} / {@link JXLCodestreamDecoder}.
@@ -16,7 +16,8 @@ public class JXLOptions
     /** Never run peak detection during color transforms. */
     public static final int PEAK_DETECT_OFF = 2;
 
-    public int verbosity = Loggers.LOG_BASE;
+    /** Verbosity threshold for {@link com.inanna.jxlactose.io.PrintWriterLoggers}. */
+    public LogLevel verbosity = LogLevel.BASE;
     public boolean renderVarblocks = false;
     public boolean parseOnly = false;
     /** When true, spot-color extras are left as separate channels (not rendered into color). */
