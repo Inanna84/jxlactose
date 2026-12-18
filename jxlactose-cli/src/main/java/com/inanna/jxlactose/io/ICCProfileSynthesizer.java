@@ -63,8 +63,21 @@ public final class ICCProfileSynthesizer
      */
     public static byte[] forTaggedEncoding(JXLImage image)
     {
+        return forEncoding(image, image.getTaggedTransfer());
+    }
+
+    /**
+     * The ICC profile for the tagged color space, primaries and white point of {@code image}, with
+     * the given transfer function. For the samples in the image's buffer as decoded, pass
+     * {@link JXLImage#getTransfer()}: for an XYB image that is linear, not the tagged transfer.
+     *
+     * @param transfer a {@code ColorFlags.TF_*} value, or a gamma value below {@code 1 << 24}
+     * @return the profile, or {@code null} if this encoding has no synthesized profile
+     */
+    public static byte[] forEncoding(JXLImage image, int transfer)
+    {
         return synthesize(image.getColorEncoding(), image.getWhitePoint(), image.getCIEWhitePoint(),
-            image.getPrimaries(), image.getCIEPrimaries(), image.getTaggedTransfer(),
+            image.getPrimaries(), image.getCIEPrimaries(), transfer,
             image.getHeader().getColorEncoding().renderingIntent);
     }
 
