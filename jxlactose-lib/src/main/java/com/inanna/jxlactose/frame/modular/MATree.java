@@ -8,6 +8,7 @@ import java.util.function.IntUnaryOperator;
 import com.inanna.jxlactose.entropy.EntropyStream;
 import com.inanna.jxlactose.io.Bitreader;
 import com.inanna.jxlactose.io.InvalidBitstreamException;
+import com.inanna.jxlactose.io.LogLevel;
 import com.inanna.jxlactose.io.Loggers;
 import com.inanna.jxlactose.util.MathHelper;
 
@@ -168,13 +169,13 @@ public class MATree
     {
         if (this.isLeafNode()) {
             if (debug) {
-                this.loggers.log(Loggers.LOG_TRACE, "leaf node: returning self, predictor %d", this.predictor);
+                this.loggers.log(LogLevel.TRACE, "leaf node: returning self, predictor %d", this.predictor);
             }
             return this;
         }
         int propertyValue = property.applyAsInt(this.property);
         if (debug) {
-            this.loggers.log(Loggers.LOG_TRACE, "property, value, evaluated: %d, %d, %d",
+            this.loggers.log(LogLevel.TRACE, "property, value, evaluated: %d, %d, %d",
                 this.property, this.value, propertyValue);
         }
         MATree branch = propertyValue > this.value ? this.leftChildNode : this.rightChildNode;

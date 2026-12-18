@@ -1,4 +1,6 @@
 module com.inanna.jxlactose {
+    requires static org.slf4j;
+
     exports com.inanna.jxlactose;
     exports com.inanna.jxlactose.bundle;
     exports com.inanna.jxlactose.color;

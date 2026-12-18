@@ -2,50 +2,128 @@ package com.inanna.jxlactose.io;
 
 import java.io.PrintWriter;
 import java.util.Arrays;
-import java.util.stream.Stream;
 
 import com.inanna.jxlactose.JXLOptions;
 import com.inanna.jxlactose.util.functional.FunctionalHelper;
 
 /**
- * Lightweight decoder logger gated by {@link JXLOptions#verbosity}.
+ * Decoder logging sink. Call sites use {@link #log(LogLevel, String, Object...)} or the
+ * shortcuts {@link #info} / {@link #error}.
  * <p>
- * Messages go to a {@link PrintWriter} (typically stderr). A line is emitted only when its
- * {@code logLevel} is less than or equal to the configured verbosity. Higher level constants
- * mean more detail ({@link #LOG_TRACE} is the noisiest). There is no external logging
- * framework dependency.
+ * The default implementation is {@link PrintWriterLoggers} (typically stderr), gated by
+ * {@link JXLOptions#verbosity}. {@link Slf4jLoggers} is available when SLF4J is on the
+ * classpath. {@link #noop()} discards all messages (e.g. ImageIO).
  * <p>
  * Array arguments are stringified with {@link Arrays#toString} / {@link Arrays#deepToString}
  * so cluster maps and similar structures print usefully in format strings.
  */
-public class Loggers
+public interface Loggers
 {
 
-    /** Default verbosity; only messages at this level or below are shown unless raised. */
-    public static final int LOG_BASE = 0;
-    /** Informational decoder progress. */
-    public static final int LOG_INFO = 8;
-    /** Extra detail beyond {@link #LOG_INFO}. */
-    public static final int LOG_VERBOSE = 16;
-    /** Per-symbol / structure tracing used inside entropy and frame decode. */
-    public static final int LOG_TRACE = 24;
-
-    /** Options whose {@link JXLOptions#verbosity} gates {@link #log} output. */
-    public final JXLOptions options;
-    /** Destination for log lines (flushed after each message). */
-    public final PrintWriter err;
+    /**
+     * Prints a formatted line at {@code level} if the implementation accepts that level.
+     * Array arguments are expanded via {@link #deepToString}-equivalent conversion before
+     * {@link String#format}.
+     *
+     * @param level message level
+     * @param format {@link String#format} pattern
+     * @param args format arguments (arrays are stringified first)
+     */
+    void log(LogLevel level, String format, Object... args);
 
     /**
-     * @param options decoder options providing the verbosity threshold
-     * @param err destination writer for log lines
+     * Prints {@code arg} with {@code "%s"} if the implementation accepts {@code level}.
+     *
+     * @param level message level
+     * @param arg single value or array to print
      */
-    public Loggers(JXLOptions options, PrintWriter err)
+    default void log(LogLevel level, Object arg)
     {
-        this.options = options;
-        this.err = err;
+        this.log(level, "%s", arg);
     }
 
-    private static Object deepToThing(Object arg)
+    /**
+     * Logs at {@link LogLevel#INFO}.
+     *
+     * @param format {@link String#format} pattern
+     * @param args format arguments
+     */
+    default void info(String format, Object... args)
+    {
+        this.log(LogLevel.INFO, format, args);
+    }
+
+    /**
+     * Logs {@code arg} at {@link LogLevel#INFO}.
+     *
+     * @param arg single value or array to print
+     */
+    default void info(Object arg)
+    {
+        this.log(LogLevel.INFO, arg);
+    }
+
+    /**
+     * Logs at {@link LogLevel#ERROR}.
+     *
+     * @param format {@link String#format} pattern
+     * @param args format arguments
+     */
+    default void error(String format, Object... args)
+    {
+        this.log(LogLevel.ERROR, format, args);
+    }
+
+    /**
+     * Logs {@code arg} at {@link LogLevel#ERROR}.
+     *
+     * @param arg single value or array to print
+     */
+    default void error(Object arg)
+    {
+        this.log(LogLevel.ERROR, arg);
+    }
+
+    /**
+     * Stringifies {@code arg}, expanding arrays the same way {@link #log} does for format args.
+     *
+     * @param arg value or array to stringify; {@code null} becomes {@code "null"}
+     * @return a printable representation
+     */
+    static String deepToString(Object arg)
+    {
+        return deepToThing(arg).toString();
+    }
+
+    /**
+     * Default stderr-oriented logger gated by {@code options.verbosity}.
+     *
+     * @param options decoder options providing the verbosity threshold
+     * @param err destination writer for log lines
+     * @return a {@link PrintWriterLoggers}
+     */
+    static Loggers toPrintWriter(JXLOptions options, PrintWriter err)
+    {
+        return new PrintWriterLoggers(options, err);
+    }
+
+    /**
+     * Logger that discards every message.
+     *
+     * @return a no-op {@link Loggers}
+     */
+    static Loggers noop()
+    {
+        return NoOpLoggers.INSTANCE;
+    }
+
+    /**
+     * Converts {@code null} and arrays into printable objects for {@link String#format}.
+     *
+     * @param arg value or array
+     * @return a format-friendly object
+     */
+    static Object deepToThing(Object arg)
     {
         if (arg == null) {
             return "null";
@@ -66,46 +144,5 @@ public class Loggers
             }
         }
         return arg;
-    }
-
-    /**
-     * Stringifies {@code arg}, expanding arrays the same way {@link #log} does for format args.
-     *
-     * @param arg value or array to stringify; {@code null} becomes {@code "null"}
-     * @return a printable representation
-     */
-    public static String deepToString(Object arg)
-    {
-        return deepToThing(arg).toString();
-    }
-
-    /**
-     * Prints a formatted line if {@code logLevel} is within {@link JXLOptions#verbosity}.
-     * Array arguments are expanded via {@link #deepToString}-equivalent conversion before
-     * {@link String#format}.
-     *
-     * @param logLevel message severity; higher values need higher verbosity to appear
-     * @param format {@link String#format} pattern
-     * @param args format arguments (arrays are stringified first)
-     */
-    public void log(int logLevel, String format, Object... args)
-    {
-        if (logLevel > this.options.verbosity) {
-            return;
-        }
-        Object[] things = Stream.of(args).map(Loggers::deepToThing).toArray();
-        this.err.println(String.format(format, things));
-        this.err.flush();
-    }
-
-    /**
-     * Prints {@code arg} with {@code "%s"} if {@code logLevel} is within verbosity.
-     *
-     * @param logLevel message severity; higher values need higher verbosity to appear
-     * @param arg single value or array to print
-     */
-    public void log(int logLevel, Object arg)
-    {
-        this.log(logLevel, "%s", arg);
     }
 }

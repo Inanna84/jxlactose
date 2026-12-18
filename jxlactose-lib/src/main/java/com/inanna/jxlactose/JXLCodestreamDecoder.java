@@ -21,6 +21,7 @@ import com.inanna.jxlactose.frame.features.Patch;
 import com.inanna.jxlactose.io.Bitreader;
 import com.inanna.jxlactose.io.Demuxer;
 import com.inanna.jxlactose.io.InvalidBitstreamException;
+import com.inanna.jxlactose.io.LogLevel;
 import com.inanna.jxlactose.io.Loggers;
 import com.inanna.jxlactose.io.PushbackInputStream;
 import com.inanna.jxlactose.util.Dimension;
@@ -618,67 +619,96 @@ public class JXLCodestreamDecoder
     public JXLImage decode()
         throws IOException
     {
-        return this.decode(new PrintWriter(new OutputStreamWriter(System.err, StandardCharsets.UTF_8)));
+        return this.decode(this.defaultLoggers());
     }
 
     public ImageHeader readHeader()
         throws IOException
     {
-        return this.readHeader(new PrintWriter(new OutputStreamWriter(System.err, StandardCharsets.UTF_8)));
+        return this.readHeader(this.defaultLoggers());
     }
 
     /**
-     * Reads the image header (including the ICC profile, if any), without decoding any frames.
-     * Does nothing if the header has already been read, either by a previous call to this method or by
-     * {@link #decode(PrintWriter)}.
+     * Reads the image header using a {@link PrintWriter}-backed logger.
      *
+     * @param err destination for log lines
      * @return the image header
      */
     public ImageHeader readHeader(PrintWriter err)
         throws IOException
     {
+        return this.readHeader(Loggers.toPrintWriter(this.options, err));
+    }
+
+    /**
+     * Reads the image header (including the ICC profile, if any), without decoding any frames.
+     * Does nothing if the header has already been read, either by a previous call to this method or by
+     * {@link #decode(Loggers)}.
+     *
+     * @param loggers logger used while reading the header
+     * @return the image header
+     */
+    public ImageHeader readHeader(Loggers loggers)
+        throws IOException
+    {
         if (this.imageHeader != null) {
             return this.imageHeader;
         }
-        Loggers loggers = new Loggers(this.options, err);
         this.bitreader.showBits(16); // force the level to be populated
         int level = this.demuxer.getLevel();
         this.imageHeader = ImageHeader.read(loggers, this.bitreader, level);
-        loggers.log(Loggers.LOG_INFO, "Image: %s", this.options.input != null ? this.options.input : "<stdin>");
-        loggers.log(Loggers.LOG_INFO, "    Level: %d", level);
+        loggers.info("Image: %s", this.options.input != null ? this.options.input : "<stdin>");
+        loggers.info("    Level: %d", level);
         Dimension size = this.imageHeader.getSize();
-        loggers.log(Loggers.LOG_INFO, "    Size: %dx%d", size.width, size.height);
+        loggers.info("    Size: %dx%d", size.width, size.height);
         boolean gray = this.imageHeader.getColorChannelCount() < 3;
         boolean alpha = this.imageHeader.hasAlpha();
-        loggers.log(Loggers.LOG_INFO, "    Pixel Format: %s",
+        loggers.info("    Pixel Format: %s",
             gray ? (alpha ? "Gray + Alpha" : "Grayscale") : (alpha ? "RGBA" : "RGB"));
-        loggers.log(Loggers.LOG_INFO, "    Bit Depth: %d", this.imageHeader.getBitDepthHeader().bitsPerSample);
-        loggers.log(Loggers.LOG_VERBOSE, "    Extra Channels: %d", this.imageHeader.getExtraChannelCount());
-        loggers.log(Loggers.LOG_VERBOSE, "    XYB Encoded: %b", this.imageHeader.isXYBEncoded());
+        loggers.info("    Bit Depth: %d", this.imageHeader.getBitDepthHeader().bitsPerSample);
+        loggers.log(LogLevel.VERBOSE, "    Extra Channels: %d", this.imageHeader.getExtraChannelCount());
+        loggers.log(LogLevel.VERBOSE, "    XYB Encoded: %b", this.imageHeader.isXYBEncoded());
         ColorEncodingBundle ce = this.imageHeader.getColorEncoding();
         if (!gray) {
-            loggers.log(Loggers.LOG_VERBOSE, "    Primaries: %s",
+            loggers.log(LogLevel.VERBOSE, "    Primaries: %s",
                 ColorFlags.primariesToString(ce.primaries));
         }
-        loggers.log(Loggers.LOG_VERBOSE, "    White Point: %s", ColorFlags.whitePointToString(ce.whitePoint));
-        loggers.log(Loggers.LOG_VERBOSE, "    Transfer Function: %s", ColorFlags.transferToString(ce.tf));
+        loggers.log(LogLevel.VERBOSE, "    White Point: %s", ColorFlags.whitePointToString(ce.whitePoint));
+        loggers.log(LogLevel.VERBOSE, "    Transfer Function: %s", ColorFlags.transferToString(ce.tf));
         if (this.imageHeader.getAnimationHeader() != null) {
-            loggers.log(Loggers.LOG_INFO, "    Animated: true");
+            loggers.info("    Animated: true");
         }
         this.canvas =
             new ImageBuffer[this.imageHeader.getColorChannelCount() + this.imageHeader.getExtraChannelCount()];
         return this.imageHeader;
     }
 
+    /**
+     * Decodes using a {@link PrintWriter}-backed logger.
+     *
+     * @param err destination for log lines
+     * @return the decoded image, or {@code null} at end / parse-only
+     */
     public JXLImage decode(PrintWriter err)
+        throws IOException
+    {
+        return this.decode(Loggers.toPrintWriter(this.options, err));
+    }
+
+    /**
+     * Decodes the next image using the given logger for decoder diagnostics.
+     *
+     * @param loggers logger used for header and frame decode
+     * @return the decoded image, or {@code null} at end / parse-only
+     */
+    public JXLImage decode(Loggers loggers)
         throws IOException
     {
         if (this.atEnd()) {
             return null;
         }
-        Loggers loggers = new Loggers(this.options, err);
         this.bitreader.showBits(16); // force the level to be populated
-        this.readHeader(err);
+        this.readHeader(loggers);
         Dimension size = this.imageHeader.getSize();
 
         if (this.imageHeader.getPreviewSize() != null && !this.skippedPreview) {
@@ -703,11 +733,11 @@ public class JXLCodestreamDecoder
             Frame frame = new Frame(this.bitreader, this.imageHeader, loggers, this.options);
             header = frame.readFrameHeader();
             if (this.totalFrames++ == 0) {
-                loggers.log(Loggers.LOG_INFO, "    Lossless: %s",
+                loggers.info("    Lossless: %s",
                     header.encoding == FrameFlags.VARDCT || this.imageHeader.isXYBEncoded() ? "No" : "Possibly");
             }
             frame.printDebugInfo();
-            loggers.log(Loggers.LOG_TRACE, "%s", header);
+            loggers.log(LogLevel.TRACE, "%s", header);
             frame.readTOC();
             if (this.options.parseOnly) {
                 frame.skipFrameData();
@@ -787,5 +817,11 @@ public class JXLCodestreamDecoder
         }
 
         return new JXLImage(orientedCanvas, this.imageHeader);
+    }
+
+    private Loggers defaultLoggers()
+    {
+        return Loggers.toPrintWriter(this.options,
+            new PrintWriter(new OutputStreamWriter(System.err, StandardCharsets.UTF_8)));
     }
 }

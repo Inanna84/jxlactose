@@ -5,6 +5,7 @@ import java.util.function.IntUnaryOperator;
 
 import com.inanna.jxlactose.entropy.EntropyStream;
 import com.inanna.jxlactose.io.Bitreader;
+import com.inanna.jxlactose.io.LogLevel;
 import com.inanna.jxlactose.io.Loggers;
 import com.inanna.jxlactose.util.Dimension;
 import com.inanna.jxlactose.util.MathHelper;
@@ -450,7 +451,7 @@ public class ModularChannel
                     int context = leafNode.getContext();
                     packedDiff = stream.readSymbol(reader, context, distMultiplier);
                 } catch (IOException ioe) {
-                    loggers.log(Loggers.LOG_VERBOSE, "Error at y=%d, x=%d, h=%d, w=%d, c=%d, s=%d%n", y, x,
+                    loggers.log(LogLevel.VERBOSE, "Error at y=%d, x=%d, h=%d, w=%d, c=%d, s=%d%n", y, x,
                         this.size.height, this.size.width, channelIndex, streamIndex);
                     throw ioe;
                 }

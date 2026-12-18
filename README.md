@@ -41,6 +41,8 @@ For PNG/PFM/NPY writers (`PNGWriter`, `PFMWriter`, `NpyWriter`), depend on `jxla
 
 Decoder options (`JXLOptions` in `jxlactose-lib`) are separate from CLI I/O options (`CliOptions` in `jxlactose-cli`).
 
+Decoder logging goes through the `Loggers` interface (default: stderr via `PrintWriterLoggers`, gated by `JXLOptions.verbosity` / `LogLevel`). Pass a custom sink with `decode(Loggers)` / `readHeader(Loggers)` — e.g. `new Slf4jLoggers()` when `slf4j-api` is on the classpath (optional dependency), or `Loggers.noop()` to silence output.
+
 ## Running
 JXLactose can be executed just like any normal jar file:
 

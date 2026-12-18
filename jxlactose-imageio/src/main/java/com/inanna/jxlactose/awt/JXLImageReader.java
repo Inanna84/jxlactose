@@ -126,7 +126,7 @@ public class JXLImageReader
         }
         JXLImage image;
         try {
-            image = decodeViaLib(this.decoder::decode);
+            image = decodeViaLib(() -> this.decoder.decode(Loggers.noop()));
         } finally {
             // Success or failure: the decoder is past a clean post-header state.
             this.decoded = true;
@@ -168,7 +168,7 @@ public class JXLImageReader
         this.bufferInput();
         this.closeDecoderQuietly();
         this.decoder = this.createDecoder();
-        this.header = decodeViaLib(this.decoder::readHeader);
+        this.header = decodeViaLib(() -> this.decoder.readHeader(Loggers.noop()));
         Dimension size = this.header.getOrientedSize();
         this.width = size.width;
         this.height = size.height;
@@ -180,15 +180,13 @@ public class JXLImageReader
     {
         this.closeDecoderQuietly();
         this.decoder = this.createDecoder();
-        this.header = decodeViaLib(this.decoder::readHeader);
+        this.header = decodeViaLib(() -> this.decoder.readHeader(Loggers.noop()));
         this.decoded = false;
     }
 
     private JXLDecoder createDecoder()
     {
-        JXLOptions options = new JXLOptions();
-        options.verbosity = Loggers.LOG_BASE - 1;
-        return new JXLDecoder(new ByteArrayInputStream(this.codestream), options);
+        return new JXLDecoder(new ByteArrayInputStream(this.codestream), new JXLOptions());
     }
 
     private void bufferInput()
