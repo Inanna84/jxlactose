@@ -107,7 +107,7 @@ public class JXLactose
      * if there is one; else the image is converted to BT.2100 PQ for HDR output, and to sRGB
      * otherwise.
      */
-    private static byte[] pngIccProfile(JXLImage image, CliOptions options)
+    static byte[] pngIccProfile(JXLImage image, CliOptions options)
         throws IOException
     {
         if (image.hasICCProfile()) {
