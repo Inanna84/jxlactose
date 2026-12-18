@@ -1,5 +1,7 @@
 # AGENTS.md
 
+Guidance for AI coding agents working in this repository. Contributing docs: [CONTRIBUTING.md](CONTRIBUTING.md). User-facing overview: [README.md](README.md).
+
 Pure-Java JPEG XL decoder (WIP). Parent `com.inanna:jxlactose:0.1.0-SNAPSHOT` (pom). Modules: `jxlactose-lib` (decoder), `jxlactose-imageio` (ImageIO plugin), `jxlactose-cli` (CLI + PNG/PFM/NPY). Zero runtime deps. MIT.
 
 ## Toolchain
