@@ -38,7 +38,7 @@ Jitpack: `mvn clean install -DskipTests` (openjdk21 so Multi-Release `module-inf
 - `jxlactose-lib/.../com/inanna/jxlactose/` — `JXLDecoder` → `JXLImage`; packages `bundle`, `color`, `entropy`, `frame`, bitstream `io`, `util`
 - `jxlactose-imageio/.../com/inanna/jxlactose/awt/` — `JXLImageReader` / `JXLImageReaderSpi`, `DecodeToBufferedImage`
 - Options split: `JXLOptions` (lib, decoder: `LogLevel` verbosity / parseOnly / renderVarblocks / norenderSpotColors) vs `CliOptions` (cli, paths + PNG/PFM/NPY + conformance side outputs)
-- Logging: `Loggers` interface (`PrintWriterLoggers` default, `Slf4jLoggers` optional, `Loggers.noop()`); inject via `JXLDecoder` / `JXLCodestreamDecoder` `readHeader`/`decode` overloads
+- Logging: `Loggers` interface; defaults via `Loggers.preferSlf4j` (SLF4J if present, else stderr / ImageIO `noop`); inject via `JXLDecoder` / `JXLCodestreamDecoder` `readHeader`/`decode` overloads
 - `jxlactose-cli/` — `JXLactose` (main), `io.PNGWriter`, `io.PFMWriter`, `io.NpyWriter`
 - ICC (CLI classpath root): `jxlactose-cli/src/main/resources/{bt2020-d65-pq,bt709-d65-srgb}.icc.zz` via `PNGWriter.class.getResourceAsStream("/….icc.zz")`
 - CLI uber-jar via `maven-shade-plugin` (embeds Multi-Release `jxlactose-lib`)

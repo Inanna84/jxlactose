@@ -68,7 +68,7 @@ The ImageIO SPI / `ImageReader` layout was adapted from earlier pure-Java JXL Im
 
 - **Input is fully buffered** into a `byte[]` before header read or decode. Large files use memory proportional to the compressed size plus decoded buffers.
 - **`read` always decodes the whole image.** The decoder cannot decode only a region.
-- **Decoder logging** is silenced (`Loggers.noop()`). Invalid bitstreams and other decoder failures are reported as `IIOException`.
+- **Decoder logging** uses SLF4J when present (`Loggers.preferSlf4j`), otherwise stays silent (`Loggers.noop()`). Invalid bitstreams and other decoder failures are reported as `IIOException`.
 - **One image index** (`0`) only.
 
 ## Planned follow-ups (#28)

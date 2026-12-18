@@ -126,7 +126,7 @@ public class JXLImageReader
         }
         JXLImage image;
         try {
-            image = decodeViaLib(() -> this.decoder.decode(Loggers.noop()));
+            image = decodeViaLib(() -> this.decoder.decode(this.decoderLoggers()));
         } finally {
             // Success or failure: the decoder is past a clean post-header state.
             this.decoded = true;
@@ -168,7 +168,7 @@ public class JXLImageReader
         this.bufferInput();
         this.closeDecoderQuietly();
         this.decoder = this.createDecoder();
-        this.header = decodeViaLib(() -> this.decoder.readHeader(Loggers.noop()));
+        this.header = decodeViaLib(() -> this.decoder.readHeader(this.decoderLoggers()));
         Dimension size = this.header.getOrientedSize();
         this.width = size.width;
         this.height = size.height;
@@ -180,13 +180,22 @@ public class JXLImageReader
     {
         this.closeDecoderQuietly();
         this.decoder = this.createDecoder();
-        this.header = decodeViaLib(() -> this.decoder.readHeader(Loggers.noop()));
+        this.header = decodeViaLib(() -> this.decoder.readHeader(this.decoderLoggers()));
         this.decoded = false;
     }
 
     private JXLDecoder createDecoder()
     {
         return new JXLDecoder(new ByteArrayInputStream(this.codestream), new JXLOptions());
+    }
+
+    /**
+     * Prefer SLF4J when present so host apps control decoder noise; otherwise stay silent
+     * (do not write decoder diagnostics to stderr from ImageIO).
+     */
+    private Loggers decoderLoggers()
+    {
+        return Loggers.preferSlf4j(Loggers.noop());
     }
 
     private void bufferInput()

@@ -10,9 +10,9 @@ import com.inanna.jxlactose.util.functional.FunctionalHelper;
  * Decoder logging sink. Call sites use {@link #log(LogLevel, String, Object...)} or the
  * shortcuts {@link #info} / {@link #error}.
  * <p>
- * The default implementation is {@link PrintWriterLoggers} (typically stderr), gated by
- * {@link JXLOptions#verbosity}. {@link Slf4jLoggers} is available when SLF4J is on the
- * classpath. {@link #noop()} discards all messages (e.g. ImageIO).
+ * Default decode/readHeader paths prefer {@link #preferSlf4j(Loggers) SLF4J when present}
+ * on the classpath; otherwise they fall back to {@link PrintWriterLoggers} (stderr) or
+ * {@link #noop()} (ImageIO). {@link #noop()} discards all messages.
  * <p>
  * Array arguments are stringified with {@link Arrays#toString} / {@link Arrays#deepToString}
  * so cluster maps and similar structures print usefully in format strings.
@@ -115,6 +115,33 @@ public interface Loggers
     static Loggers noop()
     {
         return NoOpLoggers.INSTANCE;
+    }
+
+    /**
+     * Whether {@code org.slf4j.LoggerFactory} is loadable on the current classpath.
+     * The result is cached for the lifetime of this class loader.
+     *
+     * @return {@code true} if SLF4J API appears to be present
+     */
+    static boolean slf4jAvailable()
+    {
+        return Slf4jAvailability.AVAILABLE;
+    }
+
+    /**
+     * Returns a {@link Slf4jLoggers} when SLF4J is on the classpath; otherwise {@code fallback}.
+     * Used by default decoder and ImageIO entry points so apps with a binding get normal log
+     * control without wiring a logger explicitly.
+     *
+     * @param fallback logger used when SLF4J is absent (e.g. {@link #toPrintWriter} or {@link #noop()})
+     * @return SLF4J-backed logger or {@code fallback}
+     */
+    static Loggers preferSlf4j(Loggers fallback)
+    {
+        if (slf4jAvailable()) {
+            return new Slf4jLoggers();
+        }
+        return fallback;
     }
 
     /**
