@@ -92,7 +92,7 @@ public class JXLactose
      * against {@code original.icc}. If the encoding has no synthesized profile: the bundled sRGB (or
      * gray) profile.
      */
-    private static byte[] npyIccProfile(JXLImage image)
+    static byte[] npyIccProfile(JXLImage image)
         throws IOException
     {
         if (image.hasICCProfile()) {
@@ -117,13 +117,19 @@ public class JXLactose
     }
 
     /**
-     * PFM output: the embedded profile, else the bundled sRGB (or gray) profile. PFM samples are
-     * written unconverted, so without an embedded profile this describes them only for sRGB images.
+     * PFM output: {@link PFMWriter} writes the samples as decoded, unconverted. That is the
+     * embedded profile if there is one, else the profile synthesized for the image's tagged color
+     * space with its current transfer function ({@link JXLImage#getTransfer()}, linear for XYB
+     * images). If the encoding has no synthesized profile: the bundled sRGB (or gray) profile.
      */
-    private static byte[] pfmIccProfile(JXLImage image)
+    static byte[] pfmIccProfile(JXLImage image)
         throws IOException
     {
-        return image.hasICCProfile() ? image.getICCProfile() : bundledIccProfile(image);
+        if (image.hasICCProfile()) {
+            return image.getICCProfile();
+        }
+        byte[] synthesized = ICCProfileSynthesizer.forEncoding(image, image.getTransfer());
+        return synthesized != null ? synthesized : bundledIccProfile(image);
     }
 
     private static byte[] bundledIccProfile(JXLImage image)
