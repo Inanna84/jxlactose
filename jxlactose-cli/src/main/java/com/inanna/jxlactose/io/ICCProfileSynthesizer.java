@@ -763,7 +763,8 @@ public final class ICCProfileSynthesizer
                 forSum[64 + i] = 0;
             }
             try {
-                byte[] md5 = MessageDigest.getInstance("MD5").digest(forSum);
+                byte[] md5 = MessageDigest.getInstance("MD5").digest(forSum); // nosemgrep:
+                                                                              // java.lang.security.audit.crypto.use-of-md5.use-of-md5
                 System.arraycopy(md5, 0, icc, 84, 16);
             } catch (NoSuchAlgorithmException e) {
                 throw new IllegalStateException("MD5 is not available", e);
