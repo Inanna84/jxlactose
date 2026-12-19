@@ -250,6 +250,62 @@ class JXLImageReaderIT
     }
 
     @Test
+    void preservesUsableEmbeddedIccProfile()
+        throws IOException
+    {
+        // patches-lossless.jxl carries an embedded RGB ICC profile (non-XYB).
+        try (InputStream in = sample("patches-lossless.jxl");
+            ImageInputStream iis = ImageIO.createImageInputStream(in)) {
+            assertNotNull(iis);
+            ImageReader reader = firstJxlReader(iis);
+            try {
+                ImageTypeSpecifier raw = reader.getRawImageType(0);
+                assertTrue(DecodeToBufferedImage.isEmbeddedIccColorSpace(raw.getColorModel().getColorSpace()),
+                    "embedded ICC should be preserved");
+                assertEquals(3, raw.getColorModel().getColorSpace().getNumComponents());
+                assertEquals(4, raw.getNumComponents(), "RGB + alpha");
+
+                BufferedImage image = reader.read(0);
+                assertTrue(DecodeToBufferedImage.isEmbeddedIccColorSpace(image.getColorModel().getColorSpace()),
+                    "decoded image should keep embedded ICC colorspace");
+                assertEquals(3, image.getColorModel().getColorSpace().getNumComponents());
+                assertEquals(DataBuffer.TYPE_BYTE, image.getSampleModel().getDataType());
+                assertEquals(1600, image.getWidth());
+                assertEquals(1096, image.getHeight());
+                byte[] embedded;
+                try (InputStream rawIn = sample("patches-lossless.jxl");
+                    JXLDecoder rawDecoder = new JXLDecoder(rawIn)) {
+                    embedded = rawDecoder.readHeader().getDecodedICC();
+                }
+                assertNotNull(embedded);
+                assertEquals(3, java.awt.color.ICC_Profile.getInstance(embedded).getNumComponents());
+                assertEquals(0x0d1116, image.getRGB(0, 0) & 0xffffff, "raw ICC samples are not sRGB-converted");
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
+
+    @Test
+    void readsXybWithSrgbColorSpace()
+        throws IOException
+    {
+        // XYB images must not use an embedded ICC profile (issue #34 / libjxl quirk).
+        try (InputStream in = sample("float32-alpha-vardct.jxl");
+            ImageInputStream iis = ImageIO.createImageInputStream(in)) {
+            assertNotNull(iis);
+            ImageReader reader = firstJxlReader(iis);
+            try {
+                ImageTypeSpecifier raw = reader.getRawImageType(0);
+                assertFalse(DecodeToBufferedImage.isEmbeddedIccColorSpace(raw.getColorModel().getColorSpace()));
+                assertEquals(ColorSpace.TYPE_RGB, raw.getColorModel().getColorSpace().getType());
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
+
+    @Test
     void readsGray8AsByteGray()
         throws IOException
     {

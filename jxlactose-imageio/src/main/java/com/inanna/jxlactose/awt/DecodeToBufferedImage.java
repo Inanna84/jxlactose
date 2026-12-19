@@ -1,6 +1,8 @@
 package com.inanna.jxlactose.awt;
 
 import java.awt.color.ColorSpace;
+import java.awt.color.ICC_ColorSpace;
+import java.awt.color.ICC_Profile;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBuffer;
 import java.awt.image.DataBufferByte;
@@ -18,10 +20,13 @@ import com.inanna.jxlactose.color.ColorManagement;
 import com.inanna.jxlactose.util.ImageBuffer;
 
 /**
- * Converts a decoded {@link JXLImage} to an interleaved sRGB or gray {@link BufferedImage}.
+ * Converts a decoded {@link JXLImage} to an interleaved {@link BufferedImage}.
+ * <p>
+ * An embedded ICC profile is preserved when it can be decoded and its component count matches the color
+ * channels; otherwise samples are converted to sRGB (or gray with sRGB transfer). XYB is always converted to
+ * sRGB.
  * <p>
  * Bit depth: ≤8 → {@link DataBuffer#TYPE_BYTE}; &gt;8 or float → {@link DataBuffer#TYPE_USHORT}.
- * Grayscale uses {@link ColorSpace#CS_GRAY} with the sRGB transfer function (no RGB expansion).
  */
 public final class DecodeToBufferedImage
 {
@@ -42,15 +47,16 @@ public final class DecodeToBufferedImage
         int alphaBitDepth = hasAlpha ? header.getExtraChannelInfo(header.getAlphaIndex(0)).bitDepth.bitsPerSample : 0;
         int dataType = Math.max(colorBitDepth, alphaBitDepth) > 8 ? DataBuffer.TYPE_USHORT : DataBuffer.TYPE_BYTE;
 
-        ColorSpace colorSpace = ColorSpace.getInstance(colors == 1 ? ColorSpace.CS_GRAY : ColorSpace.CS_sRGB);
+        ColorSpace colorSpace = colorSpaceFor(header, colors);
         int bands = colors + (hasAlpha ? 1 : 0);
         return ImageTypeSpecifier.createInterleaved(colorSpace, createBandOffsets(bands, hasAlpha), dataType, hasAlpha,
             false);
     }
 
     /**
-     * Transforms {@code image} to sRGB (or gray with sRGB transfer) and packs it into an interleaved
-     * {@link BufferedImage} matching {@link #createImageType(ImageHeader)}.
+     * Packs {@code image} into an interleaved {@link BufferedImage} matching
+     * {@link #createImageType(ImageHeader)}. Embedded ICC is preserved when usable; otherwise samples are
+     * converted to sRGB (or gray with sRGB transfer).
      */
     public static BufferedImage toBufferedImage(JXLImage image)
         throws IOException
@@ -81,7 +87,11 @@ public final class DecodeToBufferedImage
             }
         }
 
-        buffers = convertToSRGB(image, colors, colorBitDepth).getBuffer(false);
+        if (isEmbeddedIccColorSpace(type.getColorModel().getColorSpace())) {
+            buffers = image.getBuffer(false);
+        } else {
+            buffers = convertToSRGB(image, colors, colorBitDepth).getBuffer(false);
+        }
 
         int bands = colors + (alpha != null ? 1 : 0);
         ImageBuffer[] channels = new ImageBuffer[bands];
@@ -115,6 +125,44 @@ public final class DecodeToBufferedImage
         }
         return image.transform(ColorManagement.PRI_SRGB, ColorManagement.WP_D65, ColorFlags.TF_SRGB,
             JXLOptions.PEAK_DETECT_AUTO);
+    }
+
+    private static ColorSpace colorSpaceFor(ImageHeader header, int colors)
+    {
+        ICC_ColorSpace icc = usableIccColorSpace(header, colors);
+        if (icc != null) {
+            return icc;
+        }
+        return ColorSpace.getInstance(colors == 1 ? ColorSpace.CS_GRAY : ColorSpace.CS_sRGB);
+    }
+
+    static ICC_ColorSpace usableIccColorSpace(ImageHeader header, int colors)
+    {
+        if (header == null || header.isXYBEncoded()) {
+            return null;
+        }
+        try {
+            byte[] icc = header.getDecodedICC();
+            if (icc == null || icc.length == 0) {
+                return null;
+            }
+            ICC_Profile profile = ICC_Profile.getInstance(icc);
+            if (profile.getNumComponents() != colors) {
+                return null;
+            }
+            return new ICC_ColorSpace(profile);
+        } catch (RuntimeException | IOException e) {
+            return null;
+        }
+    }
+
+    static boolean isEmbeddedIccColorSpace(ColorSpace colorSpace)
+    {
+        if (!(colorSpace instanceof ICC_ColorSpace)) {
+            return false;
+        }
+        return colorSpace != ColorSpace.getInstance(ColorSpace.CS_sRGB)
+            && colorSpace != ColorSpace.getInstance(ColorSpace.CS_GRAY);
     }
 
     private static void interleave(ImageBuffer[] channels, BufferedImage destination)
