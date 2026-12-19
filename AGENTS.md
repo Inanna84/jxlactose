@@ -10,7 +10,7 @@ Pure-Java JPEG XL decoder (WIP). Parent `com.inanna:jxlactose:0.1.0-SNAPSHOT` (p
 - **Build host JDK ≥ 21** to embed Multi-Release `module-info` (`--release 21` → `META-INF/versions/21/`). On JDK 8–20 that step is skipped (profile `jdk21-modular`).
 - Build with **Maven** multimodule. Maven ≥ 3.9 (enforcer). Compiler `-Xlint`.
 - CI (`.github/workflows/ci.yml`): Temurin `java: [8, 21, 25]` × Maven `3.9.16` — `mvn -B -ntp validate` then `mvn -B -ntp verify` (Surefire + Failsafe). `setup-java` `cache: maven` for `~/.m2/repository`.
-- Conformance CI (`.github/workflows/conformance.yml`): **`workflow_dispatch`** and **`push` to `main` only** (not on PRs). Builds the shaded CLI (JDK 21), checks out pinned `libjxl/conformance`, downloads GCS blobs, runs `conformance.py --lax` on `main_level5.txt`, then `scripts/gate_conformance_allowlist.py` against root `conformance-allowlist.txt` (unexpected failures fail the job; allowlisted known misses are OK; the remaining entries are CLI `--icc_out` fallback-ICC mismatches, see the file header).
+- Conformance CI (`.github/workflows/conformance.yml`): **`workflow_dispatch`** and **`push` to `main` only** (not on PRs). Builds the shaded CLI (JDK 21), checks out pinned `libjxl/conformance`, downloads GCS blobs, runs `conformance.py --lax` on `main_level5.txt`, then `scripts/gate_conformance_allowlist.py` against root `conformance-allowlist.txt` (unexpected failures fail the job; allowlisted known misses are OK; the allowlist is currently empty, and the gate prints a NOTE for allowlisted testcases that pass).
 - JUnit **5.10.5** (last line supporting Java 8 runtime).
 
 ```sh
