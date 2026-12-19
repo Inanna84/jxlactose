@@ -6,7 +6,7 @@ ImageIO plugin for reading [JPEG XL](https://jpeg.org/jpegxl/) (JXL) images. It 
 **Status:** Work in progress, read only. There is no writer.
 
 This file tracks what the plugin supports, its limits, and known gaps. Keep it up to date when the plugin changes.
-See also GitHub issue [#28](https://github.com/Inanna84/jxlactose/issues/28).
+See also GitHub issues [#28](https://github.com/Inanna84/jxlactose/issues/28) and [#34](https://github.com/Inanna84/jxlactose/issues/34).
 
 ## Attribution
 
@@ -50,9 +50,9 @@ The ImageIO SPI / `ImageReader` layout was adapted from earlier pure-Java JXL Im
 | Lossless (Modular) / lossy (VarDCT) | ✔ | Via `jxlactose-lib`. |
 | Size and image types without full decode | ✔ | Uses `JXLDecoder.readHeader()`. |
 | Alpha channel | ✔ | Premultiplied alpha is converted to straight alpha before packing. |
-| Output as sRGB interleaved | ✔ | ≤8 bit → `TYPE_BYTE` interleaved (BGR/ABGR); gray → `CS_GRAY`. |
-| Grayscale | ✔ | `CS_GRAY` / gray+alpha with sRGB transfer; not expanded to RGB. |
-| Embedded ICC profile | ✘ | Ignored; colors are converted to sRGB. |
+| Output as sRGB / embedded ICC interleaved | ✔ | ≤8 bit → `TYPE_BYTE` interleaved (BGR/ABGR); gray → `CS_GRAY`. A usable embedded ICC profile is preserved as `ICC_ColorSpace`. |
+| Grayscale | ✔ | `CS_GRAY` / gray+alpha with sRGB transfer, or matching embedded ICC; not expanded to RGB. |
+| Embedded ICC profile | ✔ | Kept when the profile decodes and its component count matches the color channels; otherwise falls back to sRGB/gray conversion. XYB samples are always converted to sRGB. |
 | 9–16 bit / float samples | ✔ | Packed as `TYPE_USHORT` (all bands 16-bit) when any channel needs &gt;8 bits. |
 | HDR (PQ, HLG) | ◐ | Tone-mapped to SDR sRGB by the lib transform, then 16-bit packed. |
 | Source region / subsampling / bands | ✘ | `ImageReadParam` is ignored for now. |
@@ -73,7 +73,6 @@ The ImageIO SPI / `ImageReader` layout was adapted from earlier pure-Java JXL Im
 
 ## Planned follow-ups (#28)
 
-- Usable ICC color spaces (samples kept in the embedded profile when possible)
 - Honor `ImageReadParam` (region, subsampling, destination) on a cached decode
 - Stream adapter instead of full `byte[]` buffering
 - Standard metadata; Exif/XMP from container boxes
