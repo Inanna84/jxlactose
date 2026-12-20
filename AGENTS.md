@@ -84,6 +84,8 @@ java -jar jxlactose-cli/target/jxlactose-cli-0.1.0-SNAPSHOT.jar samples/art.jxl 
 
 Bump together when releasing: root `pom.xml` / module versions, and `JXLactose.JXLACTOSE_VERSION`.
 
+Record user-visible changes under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md); on release, rename that section to the version and date.
+
 ## Commits (AI agents)
 
 When an agent authors or materially assists a change, the commit message **must** end with an `Assisted-by` trailer naming the agent and model (Linux-kernel-style provenance). Do not invent a model string; if the tool hides it, use `auto`.

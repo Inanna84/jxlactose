@@ -74,5 +74,6 @@ If an AI agent authored or materially assisted the change, the commit **must** e
 - Run `mvn verify` locally
 - Match existing style
 - Include or update tests when behavior changes
+- Add user-visible changes under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md)
 - Leave version bumps for release commits
 - If AI-assisted, include the `Assisted-by` trailer on each relevant commit and have a **human** review the diff before opening the PR
