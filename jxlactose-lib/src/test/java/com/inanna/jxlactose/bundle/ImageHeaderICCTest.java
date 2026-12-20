@@ -105,6 +105,64 @@ class ImageHeaderICCTest
     }
 
     @Test
+    void decodesProfileWithDataCommand()
+        throws IOException
+    {
+        // output size 132 (varint 0x84 0x01), 3 command bytes: no tag list (tag count 0), then insert 4 data bytes;
+        // 128 data bytes for the header and 4 for the insert command
+        int[] data = new int[132];
+        data[128] = 'a';
+        data[129] = 'b';
+        data[130] = 'c';
+        data[131] = 'd';
+        byte[] encoded = bytes(new int[] {0x84, 0x01, 3}, new int[] {0, 1, 4}, data);
+        byte[] decoded = ImageHeader.decodeICC(encoded);
+        assertEquals(132, decoded.length);
+        assertArrayEquals(new byte[] {'a', 'b', 'c', 'd'}, Arrays.copyOfRange(decoded, 128, 132));
+    }
+
+    @Test
+    void rejectsProfileEndingBeforeTheOutputSize()
+    {
+        // output size 140 (varint 0x8C 0x01), 1 command byte: no tag list, and no more commands, so the profile
+        // ends after the 128 header bytes, 12 bytes short
+        byte[] encoded = bytes(new int[] {0x8C, 0x01, 1}, new int[] {0}, new int[128]);
+        InvalidBitstreamException ex = assertThrows(InvalidBitstreamException.class,
+            () -> ImageHeader.decodeICC(encoded));
+        assertEquals("ICC profile ended after 128 of 140 bytes", ex.getMessage());
+    }
+
+    @Test
+    void rejectsDataLeftAfterTheHeader()
+    {
+        // output size 4, no commands, but 5 data bytes for a header of 4
+        byte[] encoded = bytes(new int[] {4, 0}, new int[] {0, 0, 0, 0, 0});
+        InvalidBitstreamException ex = assertThrows(InvalidBitstreamException.class,
+            () -> ImageHeader.decodeICC(encoded));
+        assertEquals("ICC profile used 4 of 5 data bytes", ex.getMessage());
+    }
+
+    @Test
+    void rejectsCommandsLeftAfterTheHeader()
+    {
+        // output size 4 is all header, but there is a command byte
+        byte[] encoded = bytes(new int[] {4, 1}, new int[] {0}, new int[] {0, 0, 0, 0});
+        InvalidBitstreamException ex = assertThrows(InvalidBitstreamException.class,
+            () -> ImageHeader.decodeICC(encoded));
+        assertEquals("ICC command stream ended at byte 2, not at 3", ex.getMessage());
+    }
+
+    @Test
+    void rejectsDataLeftAfterTheCommands()
+    {
+        // as in decodesProfileWithDataCommand, with one more data byte that no command uses
+        byte[] encoded = bytes(new int[] {0x84, 0x01, 3}, new int[] {0, 1, 4}, new int[133]);
+        InvalidBitstreamException ex = assertThrows(InvalidBitstreamException.class,
+            () -> ImageHeader.decodeICC(encoded));
+        assertEquals("ICC profile used 132 of 133 data bytes", ex.getMessage());
+    }
+
+    @Test
     void rejectsOutputSizeTooLargeForTheEncodedData()
     {
         // output size Integer.MAX_VALUE, but no commands and no data: fails without allocating 2 GiB

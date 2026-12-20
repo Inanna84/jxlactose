@@ -741,6 +741,7 @@ public class ImageHeader
             decodedICC[resultPos++] = (byte)((p + e) & 0xFF);
         }
         if (resultPos == outputSize) {
+            checkICCEnd(resultPos, outputSize, commandReader, dataStart, dataReader, dataSize);
             return decodedICC;
         }
 
@@ -883,6 +884,32 @@ public class ImageHeader
             }
         }
 
+        checkICCEnd(resultPos, outputSize, commandReader, dataStart, dataReader, dataSize);
         return decodedICC;
+    }
+
+    /**
+     * Checks that the decoded ICC profile is complete, like libjxl's UnpredictICC: the output ends at exactly its
+     * declared size, and all commands and all data were used. Otherwise a profile that stops early would end in zeros.
+     */
+    private static void checkICCEnd(int resultPos, int outputSize, Bitreader commandReader, int dataStart,
+        Bitreader dataReader, int dataSize)
+        throws InvalidBitstreamException
+    {
+        if (resultPos != outputSize) {
+            throw new InvalidBitstreamException(String.format(
+                "ICC profile ended after %d of %d bytes", resultPos, outputSize));
+        }
+        // readICCVarint and the commands always read whole bytes
+        long commandEnd = commandReader.getBitsCount() >> 3;
+        if (commandEnd != dataStart) {
+            throw new InvalidBitstreamException(String.format(
+                "ICC command stream ended at byte %d, not at %d", commandEnd, dataStart));
+        }
+        long dataUsed = dataReader.getBitsCount() >> 3;
+        if (dataUsed != dataSize) {
+            throw new InvalidBitstreamException(String.format(
+                "ICC profile used %d of %d data bytes", dataUsed, dataSize));
+        }
     }
 }
