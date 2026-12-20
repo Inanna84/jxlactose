@@ -700,6 +700,20 @@ public class ImageHeader
         return num;
     }
 
+    /**
+     * Checks that {@code count} more bytes fit into the decoded profile at {@code resultPos}, like libjxl's
+     * CheckOutputSize, so that a command that writes past the declared output size fails as an invalid bitstream.
+     */
+    private static void checkICCSpace(int resultPos, int count, int outputSize)
+        throws InvalidBitstreamException
+    {
+        // resultPos <= outputSize and count >= 0, so the subtraction can't overflow
+        if (count > outputSize - resultPos) {
+            throw new InvalidBitstreamException(String.format(
+                "ICC profile of %d bytes has no room for %d bytes at %d", outputSize, count, resultPos));
+        }
+    }
+
     public synchronized byte[] getDecodedICC()
         throws IOException
     {
@@ -748,6 +762,7 @@ public class ImageHeader
         // taglist section
         int tagCount = commandReader.readICCVarint() - 1;
         if (tagCount >= 0) {
+            checkICCSpace(resultPos, 4, outputSize);
             for (int i = 24; i >= 0; i -= 8) {
                 decodedICC[resultPos++] = (byte)((tagCount >>> i) & 0xFF);
             }
@@ -787,6 +802,7 @@ public class ImageHeader
 
                 String[] tags = tagCode == 2 ? new String[] {"rTRC", "gTRC", "bTRC"}
                     : tagCode == 3 ? new String[] {"rXYZ", "gXYZ", "bXYZ"} : new String[] {tag};
+                checkICCSpace(resultPos, 12 * tags.length, outputSize);
                 for (String wTag : tags) {
                     tcr = wTag.getBytes(StandardCharsets.US_ASCII);
                     for (int i = 0; i < 4; i++) {
@@ -810,11 +826,13 @@ public class ImageHeader
             int command = commandReader.readBits(8);
             if (command == 1) {
                 int num = commandReader.readICCVarint();
+                checkICCSpace(resultPos, num, outputSize);
                 for (int i = 0; i < num; i++) {
                     decodedICC[resultPos++] = (byte)dataReader.readBits(8);
                 }
             } else if (command == 2 || command == 3) {
                 int num = readICCDataLength(commandReader, dataSize);
+                checkICCSpace(resultPos, num, outputSize);
                 byte[] b = new byte[num];
                 for (int p = 0; p < num; p++) {
                     b[p] = (byte)dataReader.readBits(8);
@@ -834,13 +852,15 @@ public class ImageHeader
                     throw new InvalidBitstreamException("Illegal order=3");
                 }
                 int stride = (flags & 0x10) > 0 ? commandReader.readICCVarint() : width;
-                if (stride * 4 >= resultPos) {
+                // as a long: stride * 4 overflows an int for a stride of 2^29 or more
+                if (4L * stride >= resultPos) {
                     throw new InvalidBitstreamException("Stride too large");
                 }
                 if (stride < width) {
                     throw new InvalidBitstreamException("Stride too small");
                 }
                 int num = readICCDataLength(commandReader, dataSize);
+                checkICCSpace(resultPos, num, outputSize);
                 byte[] b = new byte[num];
                 for (int p = 0; p < num; p++) {
                     b[p] = (byte)dataReader.readBits(8);
@@ -864,6 +884,7 @@ public class ImageHeader
                     }
                 }
             } else if (command == 10) {
+                checkICCSpace(resultPos, 20, outputSize);
                 decodedICC[resultPos++] = (byte)'X';
                 decodedICC[resultPos++] = (byte)'Y';
                 decodedICC[resultPos++] = (byte)'Z';
@@ -875,6 +896,7 @@ public class ImageHeader
             } else if (command >= 16 && command < 24) {
                 String[] s = {"XYZ ", "desc", "text", "mluc", "para", "curv", "sf32", "gbd "};
                 char[] trc = s[command - 16].toCharArray();
+                checkICCSpace(resultPos, 8, outputSize);
                 for (int i = 0; i < 4; i++) {
                     decodedICC[resultPos++] = (byte)trc[i];
                 }

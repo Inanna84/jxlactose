@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.util.Arrays;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.inanna.jxlactose.io.BitWriter;
 import com.inanna.jxlactose.io.Bitreader;
@@ -189,5 +191,116 @@ class ImageHeaderICCTest
         InvalidBitstreamException ex = assertThrows(InvalidBitstreamException.class,
             () -> ImageHeader.decodeICC(encoded));
         assertEquals("ICC command length 2147483647 larger than the 128 data bytes", ex.getMessage());
+    }
+
+    /**
+     * A profile of 129 bytes with no tag list and a predict command of width 1 for one byte with the given stride,
+     * after the 128 header bytes.
+     */
+    private static byte[] predictWithStride(int[] strideVarint)
+    {
+        return bytes(new int[] {0x81, 0x01, 4 + strideVarint.length}, new int[] {0, 4, 0x10}, strideVarint,
+            new int[] {1}, new int[129]);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1 << 29, 1 << 30, Integer.MAX_VALUE})
+    void rejectsStrideWhoseQuadrupleOverflows(int stride)
+    {
+        // stride * 4 wraps to a negative number or 0 as an int, which is smaller than the 128 bytes written so far
+        int[] varint = {0x80 | (stride & 0x7F), 0x80 | (stride >>> 7 & 0x7F), 0x80 | (stride >>> 14 & 0x7F),
+            0x80 | (stride >>> 21 & 0x7F), stride >>> 28};
+        byte[] encoded = predictWithStride(varint);
+        InvalidBitstreamException ex = assertThrows(InvalidBitstreamException.class,
+            () -> ImageHeader.decodeICC(encoded));
+        assertEquals("Stride too large", ex.getMessage());
+    }
+
+    @Test
+    void rejectsStrideReachingBeforeTheStart()
+    {
+        // stride 32: the third previous value would be at 128 - 4 * 32 = 0, which libjxl still rejects
+        byte[] encoded = predictWithStride(new int[] {32});
+        InvalidBitstreamException ex = assertThrows(InvalidBitstreamException.class,
+            () -> ImageHeader.decodeICC(encoded));
+        assertEquals("Stride too large", ex.getMessage());
+    }
+
+    @Test
+    void decodesPredictCommand()
+        throws IOException
+    {
+        // stride 31 is the largest allowed after 128 bytes; order 0 predicts the byte 31 bytes back, the header byte
+        // 97, and adds the data byte 5
+        int[] data = new int[129];
+        data[128] = 5;
+        byte[] encoded = bytes(new int[] {0x81, 0x01, 5}, new int[] {0, 4, 0x10, 31, 1}, data);
+        byte[] decoded = ImageHeader.decodeICC(encoded);
+        assertEquals(129, decoded.length);
+        assertEquals((byte)(decoded[97] + 5), decoded[128]);
+    }
+
+    private static void assertWritesPastTheOutput(byte[] encoded, String message)
+    {
+        InvalidBitstreamException ex = assertThrows(InvalidBitstreamException.class,
+            () -> ImageHeader.decodeICC(encoded));
+        assertEquals(message, ex.getMessage());
+    }
+
+    @Test
+    void rejectsTagCountPastTheOutputSize()
+    {
+        // output size 130 (varint 0x82 0x01): the tag count (1) of 4 bytes does not fit after the header
+        assertWritesPastTheOutput(bytes(new int[] {0x82, 0x01, 1}, new int[] {2}, new int[128]),
+            "ICC profile of 130 bytes has no room for 4 bytes at 128");
+    }
+
+    @Test
+    void rejectsTagPastTheOutputSize()
+    {
+        // output size 140 (varint 0x8C 0x01): after the tag count of 4 bytes, the tag (code 4) of 12 bytes does
+        // not fit
+        assertWritesPastTheOutput(bytes(new int[] {0x8C, 0x01, 2}, new int[] {2, 4}, new int[128]),
+            "ICC profile of 140 bytes has no room for 12 bytes at 132");
+    }
+
+    @Test
+    void rejectsInsertPastTheOutputSize()
+    {
+        // as in decodesProfileWithDataCommand, but with an output size of 130
+        assertWritesPastTheOutput(bytes(new int[] {0x82, 0x01, 3}, new int[] {0, 1, 4}, new int[132]),
+            "ICC profile of 130 bytes has no room for 4 bytes at 128");
+    }
+
+    @Test
+    void rejectsShufflePastTheOutputSize()
+    {
+        // output size 130, no tag list, then shuffle 4 data bytes
+        assertWritesPastTheOutput(bytes(new int[] {0x82, 0x01, 3}, new int[] {0, 2, 4}, new int[132]),
+            "ICC profile of 130 bytes has no room for 4 bytes at 128");
+    }
+
+    @Test
+    void rejectsPredictPastTheOutputSize()
+    {
+        // output size 130, no tag list, then predict 4 data bytes with width 1 and the default stride 1
+        assertWritesPastTheOutput(bytes(new int[] {0x82, 0x01, 4}, new int[] {0, 4, 0, 4}, new int[132]),
+            "ICC profile of 130 bytes has no room for 4 bytes at 128");
+    }
+
+    @Test
+    void rejectsXYZPastTheOutputSize()
+    {
+        // output size 140, no tag list, then an XYZ type of 20 bytes, 12 of them from the data section
+        assertWritesPastTheOutput(bytes(new int[] {0x8C, 0x01, 2}, new int[] {0, 10}, new int[140]),
+            "ICC profile of 140 bytes has no room for 20 bytes at 128");
+    }
+
+    @Test
+    void rejectsTypePastTheOutputSize()
+    {
+        // output size 130, no tag list, then a type signature and reserved bytes, 8 bytes in all
+        assertWritesPastTheOutput(bytes(new int[] {0x82, 0x01, 2}, new int[] {0, 16}, new int[128]),
+            "ICC profile of 130 bytes has no room for 8 bytes at 128");
     }
 }
