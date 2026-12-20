@@ -29,6 +29,7 @@ import com.inanna.jxlactose.frame.vardct.HFPass;
 import com.inanna.jxlactose.frame.vardct.LFCoefficients;
 import com.inanna.jxlactose.frame.vardct.TransformType;
 import com.inanna.jxlactose.io.Bitreader;
+import com.inanna.jxlactose.io.IOHelper;
 import com.inanna.jxlactose.io.InvalidBitstreamException;
 import com.inanna.jxlactose.io.LogLevel;
 import com.inanna.jxlactose.io.Loggers;
@@ -197,13 +198,12 @@ public class Frame
     private byte[] readBuffer(int index)
         throws IOException
     {
-        int length = this.tocLengths[index];
-        byte[] buffer = new byte[length];
-        int read = this.globalReader.read(buffer, 0, length);
-        if (read < length) {
-            throw new EOFException("Unable to read full TOC entry");
+        // Don't allocate the buffer from the (untrusted) TOC length up front
+        try {
+            return IOHelper.readBytes(this.globalReader, this.tocLengths[index]);
+        } catch (EOFException ex) {
+            throw new EOFException("Unable to read full TOC entry: " + ex.getMessage());
         }
-        return buffer;
     }
 
     private Bitreader getBitreader(int index)
