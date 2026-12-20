@@ -53,6 +53,17 @@ class IOHelperTest
     }
 
     @Test
+    void readBytesGrowsBeyondTheInitialSize()
+        throws IOException
+    {
+        // larger than the 1 MiB allocated up front, and not a power of two times it
+        byte[] data = data((3 << 20) + 12345);
+        InputStream in = new ByteArrayInputStream(data);
+        assertArrayEquals(data, IOHelper.readBytes(in, data.length));
+        assertEquals(-1, in.read());
+    }
+
+    @Test
     void readBytesHandlesShortReads()
         throws IOException
     {
