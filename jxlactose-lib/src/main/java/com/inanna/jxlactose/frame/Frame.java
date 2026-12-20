@@ -202,7 +202,10 @@ public class Frame
         try {
             return IOHelper.readBytes(this.globalReader, this.tocLengths[index]);
         } catch (EOFException ex) {
-            throw new EOFException("Unable to read full TOC entry: " + ex.getMessage());
+            // EOFException has no constructor that takes a cause
+            EOFException tocException = new EOFException("Unable to read full TOC entry: " + ex.getMessage());
+            tocException.initCause(ex);
+            throw tocException;
         }
     }
 
