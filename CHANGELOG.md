@@ -20,6 +20,7 @@ jxlactose is a fork of [jxlatte](https://github.com/Traneptora/jxlatte); only ch
 
 - Renamed from jxlatte to jxlactose: groupId `com.inanna`, packages `com.inanna.jxlactose`.
 - Decoder options (`JXLOptions`) are separate from CLI options (`CliOptions`).
+- Frame sections are read without extra copies.
 
 ### Fixed
 
@@ -29,3 +30,5 @@ jxlactose is a fork of [jxlatte](https://github.com/Traneptora/jxlatte); only ch
 - Blending: each frame is blended onto its reference frame, Mul blending reads its clamp bit, and decoded frames no longer share buffers with the canvas.
 - Gaborish/EPF mirror at the frame edge, adaptive LF smoothing covers the whole frame, and the AFV dequantization weights and upsampling clamp and edges are fixed.
 - Container boxes with size 0 and empty boxes.
+- Untrusted lengths (extensions, TOC entries, ICC profiles) no longer allocate up to 2 GiB on corrupt or truncated files.
+- A truncated TOC entry's `EOFException` keeps its cause; a failed ICC decode is not cached.
