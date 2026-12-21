@@ -1,6 +1,7 @@
 package com.inanna.jxlactose.bundle;
 
 import java.io.ByteArrayInputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -87,6 +88,12 @@ public class ImageHeader
         0.02727416f, 0.19446600f, 0.00159832f, -0.02232473f, 0.74982506f,
         0.11452620f, -0.03348048f, -0.01605681f, -0.02070339f, -0.00458223f,
     };
+
+    /** libjxl's limits: the encoded and the decoded size of an ICC profile */
+    private static final int MAX_ICC_ENCODED_SIZE = 1 << 28;
+    private static final int MAX_ICC_OUTPUT_SIZE = 1 << 28;
+    /** The number of encoded ICC bytes libjxl checks before decoding the rest */
+    private static final int ICC_PREAMBLE_SIZE = 20;
 
     private static final char[] MNTRGB = "mntrRGB XYZ ".toCharArray();
     private static final char[] ACSP = "acsp".toCharArray();
@@ -325,25 +332,7 @@ public class ImageHeader
         }
 
         if (header.colorEncoding.useIccProfile) {
-            int encodedSize;
-            try {
-                encodedSize = Math.toIntExact(reader.readU64());
-            } catch (ArithmeticException ex) {
-                throw new InvalidBitstreamException(ex);
-            }
-            // Don't allocate the buffer from the (untrusted) size up front, grow it as symbols are decoded
-            byte[] encodedICC = new byte[Math.min(encodedSize, 4096)];
-            EntropyStream iccDistribution = new EntropyStream(loggers, reader, 41);
-            for (int i = 0; i < encodedSize; i++) {
-                if (i == encodedICC.length) {
-                    encodedICC = Arrays.copyOf(encodedICC, (int)Math.min(encodedSize, 2L * encodedICC.length));
-                }
-                encodedICC[i] = (byte)iccDistribution.readSymbol(reader, getICCContext(encodedICC, i));
-            }
-            header.encodedICC = encodedICC;
-            if (!iccDistribution.validateFinalState()) {
-                throw new InvalidBitstreamException("ICC Stream");
-            }
+            header.encodedICC = readEncodedICC(loggers, reader);
         }
         reader.zeroPadToByte();
 
@@ -553,7 +542,7 @@ public class ImageHeader
         this.level = level;
     }
 
-    private int getICCPrediction(byte[] buffer, int i)
+    private static int getICCPrediction(byte[] buffer, int i)
     {
         if (i <= 3) {
             return buffer.length >>> (8 * (3 - i));
@@ -623,6 +612,69 @@ public class ImageHeader
         return 0;
     }
 
+    /**
+     * Reads the entropy coded ICC stream. Its size is untrusted, so like libjxl: limit it, check the output size at its
+     * start before decoding the rest, and stop decoding if there are far more symbols than bytes read.
+     */
+    static byte[] readEncodedICC(Loggers loggers, Bitreader reader)
+        throws IOException
+    {
+        long startBits = reader.getBitsCount();
+        long size = reader.readU64();
+        if (size < 0 || size > MAX_ICC_ENCODED_SIZE) {
+            throw new InvalidBitstreamException("Too large encoded ICC profile: " + Long.toUnsignedString(size));
+        }
+        int encodedSize = (int)size;
+        // Don't allocate the buffer from the (untrusted) size up front, grow it as symbols are decoded
+        byte[] encodedICC = new byte[Math.min(encodedSize, 4096)];
+        EntropyStream iccDistribution = new EntropyStream(loggers, reader, 41);
+        for (int i = 0; i < encodedSize; i++) {
+            if (i > 0 && (i & 0xFFFF) == 0) {
+                // An entropy code can spend (almost) no bits per symbol, so the size alone doesn't bound the work
+                float usedBytes = (reader.getBitsCount() - startBits) / 8f;
+                if (i > usedBytes * 256) {
+                    throw new InvalidBitstreamException("Corrupted ICC stream: " + i + " symbols from "
+                        + (long)usedBytes + " bytes");
+                }
+            }
+            if (i == encodedICC.length) {
+                encodedICC = Arrays.copyOf(encodedICC, (int)Math.min(encodedSize, 2L * encodedICC.length));
+            }
+            encodedICC[i] = (byte)iccDistribution.readSymbol(reader, getICCContext(encodedICC, i));
+            if (i + 1 == ICC_PREAMBLE_SIZE && encodedSize > ICC_PREAMBLE_SIZE) {
+                checkICCPreamble(encodedICC, encodedSize);
+            }
+        }
+        if (!iccDistribution.validateFinalState()) {
+            throw new InvalidBitstreamException("ICC Stream");
+        }
+        return encodedICC;
+    }
+
+    /**
+     * Checks the output size at the start of the encoded ICC stream, like libjxl's CheckPreamble, so that an invalid
+     * stream fails before the rest of it is decoded.
+     */
+    private static void checkICCPreamble(byte[] encodedICC, int encodedSize)
+        throws IOException
+    {
+        int outputSize;
+        try (Bitreader preamble = new Bitreader(new ByteArrayInputStream(encodedICC, 0, ICC_PREAMBLE_SIZE))) {
+            outputSize = preamble.readICCVarint();
+            preamble.readICCVarint(); // command size, checked in decodeICC
+        } catch (EOFException ex) {
+            throw new InvalidBitstreamException("Malformed ICC profile: " + ex.getMessage());
+        }
+        // Decoding inflates the profile, not the other way round
+        if (outputSize + 65536L < encodedSize) {
+            throw new InvalidBitstreamException(String.format(
+                "Malformed ICC profile: output size %d for %d encoded bytes", outputSize, encodedSize));
+        }
+        if (outputSize > MAX_ICC_OUTPUT_SIZE) {
+            throw new InvalidBitstreamException("Decoded ICC profile too large: " + outputSize);
+        }
+    }
+
     private static byte[] shuffle(byte[] buffer, int width)
     {
         final int height = MathHelper.ceilDiv(buffer.length, width);
@@ -633,43 +685,86 @@ public class ImageHeader
         return result;
     }
 
-    @SuppressWarnings("resource")
+    /**
+     * Reads the length of a command's data. All of it comes from the data section, so a length larger than the data
+     * section is invalid, and a buffer of that length must not be allocated.
+     */
+    private static int readICCDataLength(Bitreader commandReader, int dataSize)
+        throws IOException
+    {
+        int num = commandReader.readICCVarint();
+        if (num > dataSize) {
+            throw new InvalidBitstreamException(String.format(
+                "ICC command length %d larger than the %d data bytes", num, dataSize));
+        }
+        return num;
+    }
+
+    /**
+     * Checks that {@code count} more bytes fit into the decoded profile at {@code resultPos}, like libjxl's
+     * CheckOutputSize, so that a command that writes past the declared output size fails as an invalid bitstream.
+     */
+    private static void checkICCSpace(int resultPos, int count, int outputSize)
+        throws InvalidBitstreamException
+    {
+        // resultPos <= outputSize and count >= 0, so the subtraction can't overflow
+        if (count > outputSize - resultPos) {
+            throw new InvalidBitstreamException(String.format(
+                "ICC profile of %d bytes has no room for %d bytes at %d", outputSize, count, resultPos));
+        }
+    }
+
     public synchronized byte[] getDecodedICC()
         throws IOException
     {
-        if (this.decodedICC != null) {
-            return this.decodedICC;
+        if (this.decodedICC == null && this.encodedICC != null) {
+            this.decodedICC = decodeICC(this.encodedICC);
         }
-        if (this.encodedICC == null) {
-            return null;
-        }
-        Bitreader commandReader = new Bitreader(new ByteArrayInputStream(this.encodedICC));
+        return this.decodedICC;
+    }
+
+    @SuppressWarnings("resource")
+    static byte[] decodeICC(byte[] encodedICC)
+        throws IOException
+    {
+        Bitreader commandReader = new Bitreader(new ByteArrayInputStream(encodedICC));
         int outputSize = commandReader.readICCVarint();
         int commandSize = commandReader.readICCVarint();
         // readICCVarint is always a multiple of bytes
         int commandStart = (int)(commandReader.getBitsCount() >> 3);
+        if (commandSize > encodedICC.length - commandStart) {
+            throw new InvalidBitstreamException("ICC command stream out of bounds");
+        }
         int dataStart = commandStart + commandSize;
-        Bitreader dataReader = new Bitreader(new ByteArrayInputStream(
-            this.encodedICC, dataStart, this.encodedICC.length - dataStart));
+        int dataSize = encodedICC.length - dataStart;
+        // Don't allocate the buffer from the (untrusted) output size alone: a command byte produces
+        // at most 36 bytes (a tag command for three tags), a data byte at most one
+        if (outputSize > 36L * commandSize + dataSize) {
+            throw new InvalidBitstreamException(String.format(
+                "ICC output size %d too large for %d command and %d data bytes", outputSize, commandSize, dataSize));
+        }
+        Bitreader dataReader = new Bitreader(new ByteArrayInputStream(encodedICC, dataStart, dataSize));
         int headerSize = Math.min(128, outputSize);
-        this.decodedICC = new byte[outputSize];
+        byte[] decodedICC = new byte[outputSize];
         int resultPos = 0;
 
         // header section
         for (int i = 0; i < headerSize; i++) {
             int e = dataReader.readBits(8);
-            int p = this.getICCPrediction(this.decodedICC, i);
-            this.decodedICC[resultPos++] = (byte)((p + e) & 0xFF);
+            int p = getICCPrediction(decodedICC, i);
+            decodedICC[resultPos++] = (byte)((p + e) & 0xFF);
         }
         if (resultPos == outputSize) {
-            return this.decodedICC;
+            checkICCEnd(resultPos, outputSize, commandReader, dataStart, dataReader, dataSize);
+            return decodedICC;
         }
 
         // taglist section
         int tagCount = commandReader.readICCVarint() - 1;
         if (tagCount >= 0) {
+            checkICCSpace(resultPos, 4, outputSize);
             for (int i = 24; i >= 0; i -= 8) {
-                this.decodedICC[resultPos++] = (byte)((tagCount >>> i) & 0xFF);
+                decodedICC[resultPos++] = (byte)((tagCount >>> i) & 0xFF);
             }
             int prevTagStart = 128 + tagCount * 12;
             int prevTagSize = 0;
@@ -707,16 +802,17 @@ public class ImageHeader
 
                 String[] tags = tagCode == 2 ? new String[] {"rTRC", "gTRC", "bTRC"}
                     : tagCode == 3 ? new String[] {"rXYZ", "gXYZ", "bXYZ"} : new String[] {tag};
+                checkICCSpace(resultPos, 12 * tags.length, outputSize);
                 for (String wTag : tags) {
                     tcr = wTag.getBytes(StandardCharsets.US_ASCII);
                     for (int i = 0; i < 4; i++) {
-                        this.decodedICC[resultPos++] = (byte)(tcr[i] & 0xFF);
+                        decodedICC[resultPos++] = (byte)(tcr[i] & 0xFF);
                     }
                     for (int i = 24; i >= 0; i -= 8) {
-                        this.decodedICC[resultPos++] = (byte)((tagStart >>> i) & 0xFF);
+                        decodedICC[resultPos++] = (byte)((tagStart >>> i) & 0xFF);
                     }
                     for (int i = 24; i >= 0; i -= 8) {
-                        this.decodedICC[resultPos++] = (byte)((tagSize >>> i) & 0xFF);
+                        decodedICC[resultPos++] = (byte)((tagSize >>> i) & 0xFF);
                     }
                     if (tagCode == 3) {
                         tagStart += tagSize;
@@ -730,18 +826,20 @@ public class ImageHeader
             int command = commandReader.readBits(8);
             if (command == 1) {
                 int num = commandReader.readICCVarint();
+                checkICCSpace(resultPos, num, outputSize);
                 for (int i = 0; i < num; i++) {
-                    this.decodedICC[resultPos++] = (byte)dataReader.readBits(8);
+                    decodedICC[resultPos++] = (byte)dataReader.readBits(8);
                 }
             } else if (command == 2 || command == 3) {
-                int num = commandReader.readICCVarint();
+                int num = readICCDataLength(commandReader, dataSize);
+                checkICCSpace(resultPos, num, outputSize);
                 byte[] b = new byte[num];
                 for (int p = 0; p < num; p++) {
                     b[p] = (byte)dataReader.readBits(8);
                 }
                 int width = command == 2 ? 2 : 4;
                 b = shuffle(b, width);
-                System.arraycopy(b, 0, this.decodedICC, resultPos, b.length);
+                System.arraycopy(b, 0, decodedICC, resultPos, b.length);
                 resultPos += b.length;
             } else if (command == 4) {
                 int flags = commandReader.readBits(8);
@@ -754,13 +852,15 @@ public class ImageHeader
                     throw new InvalidBitstreamException("Illegal order=3");
                 }
                 int stride = (flags & 0x10) > 0 ? commandReader.readICCVarint() : width;
-                if (stride * 4 >= resultPos) {
+                // as a long: stride * 4 overflows an int for a stride of 2^29 or more
+                if (4L * stride >= resultPos) {
                     throw new InvalidBitstreamException("Stride too large");
                 }
                 if (stride < width) {
                     throw new InvalidBitstreamException("Stride too small");
                 }
-                int num = commandReader.readICCVarint();
+                int num = readICCDataLength(commandReader, dataSize);
+                checkICCSpace(resultPos, num, outputSize);
                 byte[] b = new byte[num];
                 for (int p = 0; p < num; p++) {
                     b[p] = (byte)dataReader.readBits(8);
@@ -774,29 +874,31 @@ public class ImageHeader
                     for (int j = 0; j < n; j++) {
                         for (int k = 0; k < width; k++) {
                             prev[j] <<= 8;
-                            prev[j] |= this.decodedICC[resultPos - stride * (j + 1) + k] & 0xFF;
+                            prev[j] |= decodedICC[resultPos - stride * (j + 1) + k] & 0xFF;
                         }
                     }
                     int p = order == 0 ? prev[0] : order == 1 ? 2 * prev[0] - prev[1]
                         : 3 * prev[0] - 3 * prev[1] + prev[2];
                     for (int j = 0; j < width && i + j < num; j++) {
-                        this.decodedICC[resultPos++] = (byte)((b[i + j] + (p >>> (8 * (width - 1 - j)))) & 0xFF);
+                        decodedICC[resultPos++] = (byte)((b[i + j] + (p >>> (8 * (width - 1 - j)))) & 0xFF);
                     }
                 }
             } else if (command == 10) {
-                this.decodedICC[resultPos++] = (byte)'X';
-                this.decodedICC[resultPos++] = (byte)'Y';
-                this.decodedICC[resultPos++] = (byte)'Z';
-                this.decodedICC[resultPos++] = (byte)' ';
+                checkICCSpace(resultPos, 20, outputSize);
+                decodedICC[resultPos++] = (byte)'X';
+                decodedICC[resultPos++] = (byte)'Y';
+                decodedICC[resultPos++] = (byte)'Z';
+                decodedICC[resultPos++] = (byte)' ';
                 resultPos += 4;
                 for (int i = 0; i < 12; i++) {
-                    this.decodedICC[resultPos++] = (byte)dataReader.readBits(8);
+                    decodedICC[resultPos++] = (byte)dataReader.readBits(8);
                 }
             } else if (command >= 16 && command < 24) {
                 String[] s = {"XYZ ", "desc", "text", "mluc", "para", "curv", "sf32", "gbd "};
                 char[] trc = s[command - 16].toCharArray();
+                checkICCSpace(resultPos, 8, outputSize);
                 for (int i = 0; i < 4; i++) {
-                    this.decodedICC[resultPos++] = (byte)trc[i];
+                    decodedICC[resultPos++] = (byte)trc[i];
                 }
                 resultPos += 4;
             } else {
@@ -804,6 +906,32 @@ public class ImageHeader
             }
         }
 
-        return this.decodedICC;
+        checkICCEnd(resultPos, outputSize, commandReader, dataStart, dataReader, dataSize);
+        return decodedICC;
+    }
+
+    /**
+     * Checks that the decoded ICC profile is complete, like libjxl's UnpredictICC: the output ends at exactly its
+     * declared size, and all commands and all data were used. Otherwise a profile that stops early would end in zeros.
+     */
+    private static void checkICCEnd(int resultPos, int outputSize, Bitreader commandReader, int dataStart,
+        Bitreader dataReader, int dataSize)
+        throws InvalidBitstreamException
+    {
+        if (resultPos != outputSize) {
+            throw new InvalidBitstreamException(String.format(
+                "ICC profile ended after %d of %d bytes", resultPos, outputSize));
+        }
+        // readICCVarint and the commands always read whole bytes
+        long commandEnd = commandReader.getBitsCount() >> 3;
+        if (commandEnd != dataStart) {
+            throw new InvalidBitstreamException(String.format(
+                "ICC command stream ended at byte %d, not at %d", commandEnd, dataStart));
+        }
+        long dataUsed = dataReader.getBitsCount() >> 3;
+        if (dataUsed != dataSize) {
+            throw new InvalidBitstreamException(String.format(
+                "ICC profile used %d of %d data bytes", dataUsed, dataSize));
+        }
     }
 }
