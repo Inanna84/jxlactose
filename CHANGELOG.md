@@ -32,3 +32,4 @@ jxlactose is a fork of [jxlatte](https://github.com/Traneptora/jxlatte); only ch
 - Container boxes with size 0 and empty boxes.
 - Untrusted lengths (extensions, TOC entries, ICC profiles) no longer allocate up to 2 GiB on corrupt or truncated files.
 - A truncated TOC entry's `EOFException` keeps its cause; a failed ICC decode is not cached.
+- Corrupt ICC profiles that end early, leave data unused or write past the profile are rejected.
