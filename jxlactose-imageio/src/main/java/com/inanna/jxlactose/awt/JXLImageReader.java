@@ -36,10 +36,47 @@ public class JXLImageReader
     private int width = -1;
     private int height = -1;
     private boolean decoded;
+    private long maxDecodedBytes;
+    private IIOException maxDecodedBytesError;
 
     public JXLImageReader(ImageReaderSpi originatingProvider)
     {
         super(originatingProvider);
+        try {
+            this.maxDecodedBytes = DecodeMemoryLimit.configuredMaxDecodedBytes();
+        } catch (IIOException e) {
+            this.maxDecodedBytes = -1L;
+            this.maxDecodedBytesError = e;
+        }
+    }
+
+    /**
+     * Maximum estimated decoder buffer size accepted by {@link #read(int, ImageReadParam)}, in bytes.
+     *
+     * @throws IllegalStateException if {@code com.inanna.jxlactose.imageio.maxDecodedBytes} is set to an invalid
+     * value and {@link #setMaxDecodedBytes(long)} has not overridden it
+     */
+    public long getMaxDecodedBytes()
+    {
+        if (this.maxDecodedBytesError != null) {
+            throw new IllegalStateException(this.maxDecodedBytesError.getMessage(), this.maxDecodedBytesError);
+        }
+        return this.maxDecodedBytes;
+    }
+
+    /**
+     * Overrides the estimated decoder buffer limit for this reader. Does not change the system property
+     * {@code com.inanna.jxlactose.imageio.maxDecodedBytes}.
+     *
+     * @param maxDecodedBytes positive byte limit
+     */
+    public void setMaxDecodedBytes(long maxDecodedBytes)
+    {
+        if (maxDecodedBytes <= 0L) {
+            throw new IllegalArgumentException("maxDecodedBytes must be positive: " + maxDecodedBytes);
+        }
+        this.maxDecodedBytes = maxDecodedBytes;
+        this.maxDecodedBytesError = null;
     }
 
     @Override
@@ -121,6 +158,7 @@ public class JXLImageReader
     {
         this.checkImageIndex(imageIndex);
         this.ensureHeader();
+        this.refuseIfTooLarge();
         if (this.decoded) {
             this.reopenDecoderAfterHeader();
         }
@@ -141,6 +179,15 @@ public class JXLImageReader
         BufferedImage out = decodeViaLib(() -> DecodeToBufferedImage.toBufferedImage(image, type));
         this.processImageComplete();
         return out;
+    }
+
+    private void refuseIfTooLarge()
+        throws IIOException
+    {
+        if (this.maxDecodedBytesError != null) {
+            throw this.maxDecodedBytesError;
+        }
+        DecodeMemoryLimit.check(this.header, this.maxDecodedBytes);
     }
 
     private void requireInput()

@@ -61,6 +61,76 @@ class JXLImageReaderIT
     }
 
     @Test
+    void hugeDeclaredSizeIsRejectedBeforeDecode()
+        throws IOException
+    {
+        // Valid SizeHeader, no frame payload: a missing pre-decode check would fail later with a bitstream/EOF
+        // error after trying to allocate 32768×32768×3 float planes (~12 GiB).
+        byte[] headerOnly = headerOnlyCodestream(32768, 32768);
+        ImageReader reader = new JXLImageReader(new JXLImageReaderSpi());
+        try (ImageInputStream iis = memoryStream(headerOnly)) {
+            reader.setInput(iis);
+            assertEquals(32768, reader.getWidth(0));
+            assertEquals(32768, reader.getHeight(0));
+            IIOException error = assertThrows(IIOException.class, () -> reader.read(0));
+            String message = error.getMessage() == null ? "" : error.getMessage();
+            assertTrue(message.contains("too large to decode"), message);
+            assertTrue(message.contains("32768x32768"), message);
+            assertTrue(message.contains("exceeds limit"), message);
+            assertFalse(message.contains("out of memory"), message);
+        } finally {
+            reader.dispose();
+        }
+    }
+
+    @Test
+    void lowMaxDecodedBytesRejectsOtherwiseReadableSample()
+        throws IOException
+    {
+        JXLImageReader reader = new JXLImageReader(new JXLImageReaderSpi());
+        try (InputStream in = sample("art.jxl");
+            ImageInputStream iis = ImageIO.createImageInputStream(in)) {
+            reader.setInput(iis);
+            reader.setMaxDecodedBytes(1024L);
+            assertEquals(128, reader.getWidth(0));
+            IIOException error = assertThrows(IIOException.class, () -> reader.read(0));
+            String message = error.getMessage() == null ? "" : error.getMessage();
+            assertTrue(message.contains("too large to decode"), message);
+            assertTrue(message.contains("128x128"), message);
+            assertTrue(message.contains("1024"), message);
+        } finally {
+            reader.dispose();
+        }
+    }
+
+    @Test
+    void invalidMaxDecodedBytesPropertyFailsRead()
+        throws IOException
+    {
+        String previous = System.getProperty(DecodeMemoryLimit.MAX_DECODED_BYTES_PROPERTY);
+        JXLImageReader reader = null;
+        try (InputStream in = sample("art.jxl");
+            ImageInputStream iis = ImageIO.createImageInputStream(in)) {
+            System.setProperty(DecodeMemoryLimit.MAX_DECODED_BYTES_PROPERTY, "not-a-number");
+            reader = new JXLImageReader(new JXLImageReaderSpi());
+            reader.setInput(iis);
+            assertEquals(128, reader.getWidth(0));
+            final JXLImageReader failingReader = reader;
+            IIOException error = assertThrows(IIOException.class, () -> failingReader.read(0));
+            assertTrue(error.getMessage().contains(DecodeMemoryLimit.MAX_DECODED_BYTES_PROPERTY));
+        } finally {
+            if (reader != null) {
+                reader.dispose();
+            }
+            if (previous == null) {
+                System.clearProperty(DecodeMemoryLimit.MAX_DECODED_BYTES_PROPERTY);
+            } else {
+                System.setProperty(DecodeMemoryLimit.MAX_DECODED_BYTES_PROPERTY, previous);
+            }
+        }
+    }
+
+    @Test
     void corruptCodestreamYieldsIIOException()
         throws IOException
     {
@@ -423,5 +493,84 @@ class JXLImageReaderIT
         ImageReader reader = readers.next();
         reader.setInput(iis, true, true);
         return reader;
+    }
+
+    /**
+     * Minimal level-5 codestream header: magic, SizeHeader, {@code allDefault}, {@code defaultMatrix}.
+     * Dimensions must be legal for level 5 (max 2^18 per side, max 2^30 pixels).
+     */
+    private static byte[] headerOnlyCodestream(int width, int height)
+    {
+        BitWriter bits = new BitWriter();
+        bits.bits(0x0AFF, 16);
+        writeSizeHeader(bits, width, height);
+        bits.bits(1, 1); // allDefault
+        bits.bits(1, 1); // defaultMatrix
+        return bits.toByteArray(8);
+    }
+
+    private static void writeSizeHeader(BitWriter bits, int width, int height)
+    {
+        bits.bits(0, 1); // div8 = false
+        writeDimU32(bits, height);
+        if (width == height) {
+            bits.bits(1, 3); // ratio 1: square
+        } else {
+            bits.bits(0, 3);
+            writeDimU32(bits, width);
+        }
+    }
+
+    /** Inverse of {@code Bitreader.readU32(1, 9, 1, 13, 1, 18, 1, 30)} used by SizeHeader. */
+    private static void writeDimU32(BitWriter bits, int value)
+    {
+        if (value < 1) {
+            throw new IllegalArgumentException("dimension must be >= 1: " + value);
+        }
+        int payload = value - 1;
+        if (payload < (1 << 9)) {
+            bits.bits(0, 2);
+            bits.bits(payload, 9);
+        } else if (payload < (1 << 13)) {
+            bits.bits(1, 2);
+            bits.bits(payload, 13);
+        } else if (payload < (1 << 18)) {
+            bits.bits(2, 2);
+            bits.bits(payload, 18);
+        } else {
+            bits.bits(3, 2);
+            bits.bits(payload, 30);
+        }
+    }
+
+    /** Writes bits least significant first, matching the JPEG XL bitstream. */
+    private static final class BitWriter
+    {
+        private final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        private int current;
+        private int count;
+
+        void bits(long value, int n)
+        {
+            for (int i = 0; i < n; i++) {
+                this.current |= (int)((value >>> i) & 1) << this.count;
+                if (++this.count == 8) {
+                    this.out.write(this.current);
+                    this.current = 0;
+                    this.count = 0;
+                }
+            }
+        }
+
+        byte[] toByteArray(int padding)
+        {
+            if (this.count > 0) {
+                this.bits(0, 8 - this.count);
+            }
+            for (int i = 0; i < padding; i++) {
+                this.out.write(0);
+            }
+            return this.out.toByteArray();
+        }
     }
 }

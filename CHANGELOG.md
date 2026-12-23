@@ -9,6 +9,7 @@ jxlactose is a fork of [jxlatte](https://github.com/Traneptora/jxlatte); only ch
 
 - Maven multi-module build (`jxlactose-lib`, `jxlactose-cli`) instead of Meson: Java 8 bytecode, plus a Multi-Release `module-info` when built on JDK 21 or later.
 - `jxlactose-imageio`: an ImageIO `ImageReader` plugin with interleaved 8/16-bit and grayscale output, which keeps usable embedded ICC profiles.
+- `jxlactose-imageio`: refuse oversized images before decode using a header size estimate (`width × height × channels × 4`), with a configurable maximum (`com.inanna.jxlactose.imageio.maxDecodedBytes` or `JXLImageReader.setMaxDecodedBytes`).
 - API to read the image header without decoding the image.
 - HLG transfer function.
 - Pluggable logging (`Loggers`, `LogLevel`), which uses SLF4J when it is on the classpath.
