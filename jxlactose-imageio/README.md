@@ -6,7 +6,7 @@ ImageIO plugin for reading [JPEG XL](https://jpeg.org/jpegxl/) (JXL) images. It 
 **Status:** Work in progress, read only. There is no writer.
 
 This file tracks what the plugin supports, its limits, and known gaps. Keep it up to date when the plugin changes.
-See also GitHub issues [#28](https://github.com/Inanna84/jxlactose/issues/28) and [#34](https://github.com/Inanna84/jxlactose/issues/34).
+See also GitHub issues [#28](https://github.com/Inanna84/jxlactose/issues/28), [#34](https://github.com/Inanna84/jxlactose/issues/34) and [#37](https://github.com/Inanna84/jxlactose/issues/37).
 
 ## Attribution
 
@@ -68,6 +68,7 @@ The ImageIO SPI / `ImageReader` layout was adapted from earlier pure-Java JXL Im
 
 - **Input is fully buffered** into a `byte[]` before header read or decode. Large files use memory proportional to the compressed size plus decoded buffers.
 - **`read` always decodes the whole image.** The decoder cannot decode only a region.
+- **Pre-decode size limit.** After reading the header, `read` estimates decoder buffers as `width × height × channels × 4` and refuses the image with `IIOException` when that exceeds the maximum. `getWidth` / `getHeight` still report the declared size. Default maximum is half the JVM heap, capped at 2 GiB. Override with system property `com.inanna.jxlactose.imageio.maxDecodedBytes` (positive bytes) or `JXLImageReader.setMaxDecodedBytes(long)`. `OutOfMemoryError` during decode is still mapped to `IIOException`.
 - **Decoder logging** uses SLF4J when present (`Loggers.preferSlf4j`), otherwise stays silent (`Loggers.noop()`). Invalid bitstreams and other decoder failures are reported as `IIOException`.
 - **One image index** (`0`) only.
 
